@@ -188,6 +188,14 @@
   },
   "forbidden": [
     {
+      "id": "mojibake",
+      "globs": [
+        "*.md"
+      ],
+      "pattern": "(\u00c3|\u00c2|\u00e2\u20ac|\u00ef\u00bc|\u00e3\u20ac)",
+      "message": "mojibake: this file was rewritten through a wrong code page; re-save it as UTF-8"
+    },
+    {
       "id": "cmake-libs",
       "globs": [
         "*.c",
