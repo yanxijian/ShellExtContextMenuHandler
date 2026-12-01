@@ -196,6 +196,31 @@ class RuleConfig:
             self.headers.get("forbid_namespace_using", True), "headers.forbid_namespace_using"
         )
 
+        docs = data.get("docs", {})
+        self.docs_globs: List[str] = []
+        self.docs_allow_marker = "doc-ok"
+        self.docs_forbid_emoji = False
+        self.docs_sections: List[Dict[str, Any]] = []
+        if docs:
+            if not isinstance(docs, dict):
+                raise ConfigError("docs must be an object")
+            self.docs_globs = _as_globs(docs.get("globs", ["*.md"]), "docs.globs")
+            self.docs_allow_marker = _as_str(docs.get("allow_marker", "doc-ok"), "docs.allow_marker")
+            self.docs_forbid_emoji = _as_bool(docs.get("forbid_emoji", True), "docs.forbid_emoji")
+            for index, section in enumerate(_as_list(docs.get("sections", []), "docs.sections")):
+                if not isinstance(section, dict):
+                    raise ConfigError("docs.sections[%d] must be an object" % index)
+                require = _as_list(section.get("require", []), "docs.sections[%d].require" % index)
+                self.docs_sections.append(
+                    {
+                        "path": _as_str(section.get("path"), "docs.sections[%d].path" % index),
+                        "require": [
+                            _as_str(title, "docs.sections[%d].require" % index) for title in require
+                        ],
+                        "order": _as_bool(section.get("order", True), "docs.sections[%d].order" % index),
+                    }
+                )
+
         self.forbidden: List[Dict[str, Any]] = []
         for index, rule in enumerate(_as_list(data.get("forbidden", []), "forbidden")):
             if not isinstance(rule, dict):
@@ -692,6 +717,10 @@ def switch_line_targets(line: str, known: Sequence[str]) -> List[str]:
 
 CJK_END = re.compile(r"[\u4e00-\u9fff]$")
 
+# Decorative pictographs, dingbats and variation selectors. The rule asks for words
+# instead; a line can opt out with the configured marker.
+EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]")
+
 # `- uses: owner/action@v7` / `uses: owner/action@<sha>` inside a workflow.
 USES_LINE = re.compile(r"^\s*(?:-\s*)?uses:\s*([A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-/]+)@(\S+)")
 SHA_REF = re.compile(r"^[0-9a-f]{40}$")
@@ -813,6 +842,7 @@ class Checker:
         self._check_changelog()
         self._check_required()
         self._check_markdown(files)
+        self._check_docs(files)
         self._check_bilingual()
         self._check_languages()
         self._check_readme_badges()
@@ -1062,6 +1092,57 @@ class Checker:
             for number, line in enumerate(text.splitlines(), 1):
                 if rule["pattern"].search(line):
                     self.report.bad("%s:%d" % (rel, number), rule["id"], rule["message"])
+
+    def _check_docs(self, files: Sequence[Path]) -> None:
+        """Prose-level rules: decorative emoji, disallowed phrases, section skeleton."""
+        if self.config.docs_globs:
+            for path in files:
+                rel = rel_path(self.config.root, path)
+                if self.config.is_skipped(rel):
+                    continue
+                if not any(match_glob(rel, pattern) for pattern in self.config.docs_globs):
+                    continue
+                text = path.read_bytes().decode("utf-8-sig", errors="replace")
+                fenced = False
+                for number, line in enumerate(text.splitlines(), 1):
+                    if line.lstrip().startswith("```"):
+                        fenced = not fenced
+                        continue
+                    if fenced:
+                        continue
+                    if self.config.docs_allow_marker and self.config.docs_allow_marker in line:
+                        continue
+                    if self.config.docs_forbid_emoji:
+                        found = EMOJI_RE.search(line)
+                        if found:
+                            self.report.bad(
+                                "%s:%d" % (rel, number),
+                                "docs-emoji",
+                                "decorative emoji %r; state the point in words (append %s to keep it)"
+                                % (found.group(0), self.config.docs_allow_marker),
+                            )
+        for section in self.config.docs_sections:
+            path = self.config.root / section["path"]
+            if not path.is_file():
+                self.report.bad(section["path"], "docs-sections", "file is missing")
+                continue
+            text = path.read_bytes().decode("utf-8-sig", errors="replace")
+            headings = [line[3:].strip() for line in text.splitlines() if line.startswith("## ")]
+            missing = [title for title in section["require"] if title not in headings]
+            if missing:
+                self.report.bad(
+                    section["path"],
+                    "docs-sections",
+                    "missing required section(s): %s" % ", ".join("`## %s`" % title for title in missing),
+                )
+            elif section["order"]:
+                present = [title for title in headings if title in section["require"]]
+                if present != section["require"]:
+                    self.report.bad(
+                        section["path"],
+                        "docs-sections",
+                        "sections are out of order: %s" % " -> ".join(present),
+                    )
 
     def _check_header(self, path: Path, rel: str) -> None:
         if not any(match_glob(rel, pattern) for pattern in self.config.header_globs):
