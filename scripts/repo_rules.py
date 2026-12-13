@@ -53,12 +53,21 @@ tool=scripts/repo_rules.py
 
 for candidate in python3 python py; do
 \tif command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys' >/dev/null 2>&1; then
-\t\texec "$candidate" "$tool" check --config repo-rules.json --staged
+\t\tPY="$candidate"
+\t\tbreak
 \tfi
 done
+if [ -z "$PY" ]; then
+\techo "pre-commit: no Python interpreter found; skipping checks" >&2
+\texit 0
+fi
 
-echo "pre-commit: no Python interpreter found; skipping repository rules" >&2
-exit 0
+"$PY" "$tool" check --config repo-rules.json --staged
+
+# clang-format parity with CI. Fast; skipped when the formatter is not installed.
+if [ -f scripts/format_source.py ] && command -v clang-format >/dev/null 2>&1; then
+\t"$PY" scripts/format_source.py --check
+fi
 """
 
 COMMIT_MSG_HOOK = """#!/bin/sh
