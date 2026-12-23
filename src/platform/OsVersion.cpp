@@ -53,20 +53,8 @@ const OsVersionInfo& GetOsVersion()
 	return QueryOsVersion();
 }
 
-bool IsWindows7OrGreater()
-{
-	const OsVersionInfo& version = GetOsVersion();
-	return version.major > 6 || (version.major == 6 && version.minor >= 1);
-}
-
 bool IsWindows81OrGreater()
 {
 	const OsVersionInfo& version = GetOsVersion();
 	return version.major > 6 || (version.major == 6 && version.minor >= 3);
-}
-
-bool IsWindows10OrGreater()
-{
-	const OsVersionInfo& version = GetOsVersion();
-	return version.major >= 10;
 }

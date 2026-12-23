@@ -185,15 +185,8 @@ IFACEMETHODIMP FileContextMenuExt::InvokeCommand(LPCMINVOKECOMMANDINFO pici)
 						const auto* piciEx = reinterpret_cast<const CMINVOKECOMMANDINFOEX*>(pici);
 
 						const InsertedMenuItem* item = nullptr;
-						if (isUnicode && piciEx->lpVerbW == nullptr)
-						{
-							return E_INVALIDARG;
-						}
-						if (!isUnicode && pici->lpVerb == nullptr)
-						{
-							return E_INVALIDARG;
-						}
-
+						// MAKEINTRESOURCE(0) is a null pointer, so a null verb denotes the
+						// command offset 0 and must still be dispatched.
 						if (isUnicode && HIWORD(piciEx->lpVerbW) != 0)
 						{
 							if (!m_menuProvider.TryGetInsertedItemByVerb(piciEx->lpVerbW, &item))

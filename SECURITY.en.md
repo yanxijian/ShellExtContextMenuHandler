@@ -27,3 +27,11 @@ Include:
 We aim to acknowledge reports within 7 days. This extension runs inside Explorer;
 call out anything involving the registry, configuration loading, icon/JSON parsing
 or the `launch` action explicitly.
+
+## Configuration trust boundary
+
+`menu.json` and `icons/` in the DLL directory are trusted configuration:
+`launch` items may start the executables named there. Install the extension in an
+administrator-only directory such as `Program Files`, not in a directory that
+ordinary users can write. `registration.json` is read only during registration and
+unregistration, and is likewise protected by administrator write permissions.

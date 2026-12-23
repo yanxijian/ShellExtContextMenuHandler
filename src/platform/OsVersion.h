@@ -9,6 +9,4 @@ struct OsVersionInfo
 };
 
 const OsVersionInfo& GetOsVersion();
-bool IsWindows7OrGreater();
 bool IsWindows81OrGreater();
-bool IsWindows10OrGreater();

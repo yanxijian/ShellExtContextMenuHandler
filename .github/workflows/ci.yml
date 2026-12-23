@@ -14,7 +14,6 @@ on:
       - "tests/**"
       - "tools/**"
       - "third_party/**"
-      - "scripts/**"
       - "CMakeLists.txt"
       - ".clang-format"
       - ".github/workflows/ci.yml"
@@ -42,6 +41,8 @@ jobs:
             arch: Win32
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
 
       - name: Setup CMake
         uses: lukka/get-cmake@a89e43e22a96abafcd7a62db652a65ecd33052c9
@@ -61,4 +62,12 @@ jobs:
         run: python tools/validate_menu_json.py
 
       - name: Check whitespace
-        run: git -c core.whitespace=cr-at-eol diff --check
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git -c core.whitespace=cr-at-eol diff --check "${{ github.event.pull_request.base.sha }}...HEAD"
+          elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            git -c core.whitespace=cr-at-eol diff --check "${{ github.event.before }}..HEAD"
+          else
+            git -c core.whitespace=cr-at-eol show --check --format= HEAD
+          fi

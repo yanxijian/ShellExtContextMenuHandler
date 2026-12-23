@@ -24,8 +24,13 @@ HBITMAP CreateBitmapFromRgba(int width, int height, const unsigned char* rgba)
 
 	HBITMAP bitmap = CreateDIBSection(screenDc, &bitmapInfo, DIB_RGB_COLORS, &bits, nullptr, 0);
 	ReleaseDC(nullptr, screenDc);
-	if (bitmap == nullptr || bits == nullptr)
+	if (bitmap == nullptr)
 	{
+		return nullptr;
+	}
+	if (bits == nullptr)
+	{
+		DeleteObject(bitmap);
 		return nullptr;
 	}
 

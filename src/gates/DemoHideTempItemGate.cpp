@@ -12,9 +12,20 @@ bool DemoHideTempItemGate::ShouldShow(const MenuContext& context, const MenuItem
 		for (auto& ch : path)
 		{
 			ch = static_cast<wchar_t>(towlower(ch));
+			if (ch == L'/')
+			{
+				ch = L'\\';
+			}
 		}
 
 		if (path.find(L"\\temp\\") != std::wstring::npos)
+		{
+			return false;
+		}
+
+		// Also match a selected object or folder whose own name is "temp".
+		const std::wstring suffix = L"\\temp";
+		if (path.size() >= suffix.size() && path.compare(path.size() - suffix.size(), suffix.size(), suffix) == 0)
 		{
 			return false;
 		}

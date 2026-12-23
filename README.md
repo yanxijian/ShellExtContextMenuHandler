@@ -27,7 +27,7 @@ Before using this project in an important project, commercial software, or produ
 - Built-in gates: `extensionPass`, `jsonFilter`, `presentationPass`, `demo:hideTemp`, `demo:readOnlyDisable`; built-in executors: `messageBox`, `launch`, `demo:actionLog`.
 - Build output includes double-clickable `register.bat` and `unregister.bat` scripts with UAC elevation; the scripts select `System32` or `SysWOW64` `regsvr32` to match the DLL bitness.
 - Debug logging through `OutputDebugString` with the `[ShellExt]` prefix.
-- Ships CTest unit tests covering config parsing, placeholder expansion, context building, launch command resolution, registration config parsing, and COM exception boundaries; CI runs them automatically.
+- Ships CTest unit tests covering config parsing and cache invalidation, placeholder expansion, path helpers, context building, launch command resolution, registry transaction rollback, registration config parsing, gate/executor chains, JSON filtering, QueryContextMenu/InvokeCommand behavior, and COM exception boundaries; CI runs them automatically.
 
 ## Quick Start
 
@@ -77,7 +77,7 @@ Alternatively, use an elevated PowerShell:
 .\tools\register.ps1 -Action unregister
 ```
 
-`register.ps1` validates the JSON syntax and registration targets (and runs the full validator when Python is available), copies `registration.json`, calls `regsvr32`, and copies `menu.json` and `config/icons/` only after a successful registration; a failed registration restores the previous `registration.json`. After changing the DLL or configuration, unregister and register again; successful operations send `SHChangeNotify`, so an Explorer restart is normally unnecessary. An invalid `registration.json` fails registration without modifying the existing registry.
+`register.ps1` validates the JSON syntax and registration targets (and runs the full validator when Python is available), copies `registration.json`, calls `regsvr32`, and copies `menu.json` and `config/icons/` only after a successful registration; a failed registration restores the previous `registration.json`. After changing `menu.json`, the next context menu reloads the configuration automatically. After changing the DLL or `registration.json`, unregister and register again; successful operations send `SHChangeNotify`, but a DLL already loaded in `explorer.exe` is not unloaded, so restart Explorer to pick up a new DLL. An invalid `registration.json` fails registration without modifying the existing registry.
 
 `register.bat`/`unregister.bat` and `register.ps1` inspect the DLL's PE machine type and select the matching `regsvr32` (`System32` for x64, `SysWOW64` for x86).
 
@@ -103,7 +103,6 @@ Mechanical rules come from [RepoRules](https://github.com/yanxijian/RepoRules) (
 ```powershell
 python scripts/repo_rules.py check --config repo-rules.json   # check
 python scripts/repo_rules.py fix   --config repo-rules.json   # repair BOM/line endings
-python -m unittest discover -s scripts/tests -v
 ```
 
 Optionally install the pre-commit hook with `git config core.hooksPath .githooks`. See [AGENTS.md](AGENTS.md) for the rules and review priorities, [CONTRIBUTING.en.md](CONTRIBUTING.en.md) for the workflow, and [SECURITY.en.md](SECURITY.en.md) for private reporting.
@@ -203,8 +202,8 @@ Placeholder expansion is single-pass: the replacement text is not rescanned, so 
 
 The `launch` action explicitly resolves the executable in `actionCommand` before starting it:
 
-- Quoted paths are used as-is.
-- Unquoted paths containing spaces follow the CreateProcess documented prefix-progressive search.
+- Quoted absolute paths are used as-is.
+- Unquoted absolute paths containing spaces follow the CreateProcess documented prefix-progressive search; relative executable paths (quoted or unquoted) are rejected.
 - Bare command names (such as `notepad.exe`) are resolved from the system directories and absolute PATH entries only — **the current directory is never searched**, preventing same-name executables in it from being hijacked.
 - Unresolvable commands are logged and rejected instead of launched.
 
@@ -248,13 +247,13 @@ Extension gates decide whether the extension participates, item gates decide can
 
 ### Change COM registration
 
-Registration entry points are in `src/extension/dllmain.cpp`; registry helpers are in `src/registry/Reg.cpp`. Preserve rollback on partial registration, idempotent unregistration, and cleanup of legacy targets. Delete only this project's CLSID subkey, never an entire `ContextMenuHandlers` parent key.
+Registration entry points are in `src/extension/dllmain.cpp`; registry helpers are in `src/registry/Reg.cpp`. Preserve partial-failure cleanup (remove every configured target and the CLSID entry rather than restoring the pre-install state), idempotent unregistration, and cleanup of legacy targets. Delete only this project's CLSID subkey, never an entire `ContextMenuHandlers` parent key.
 
 ## Debugging and troubleshooting
 
 - Use DebugView to inspect `[ShellExt]` logs.
 - Match the DLL bitness to Explorer.
-- Re-register after changing the DLL or configuration; restart Explorer when necessary.
+- Re-register after changing the DLL or `registration.json`; restart Explorer after replacing a DLL that Explorer already loaded. `menu.json` changes reload on the next menu.
 - If a menu is missing, check registration targets, item `targets`, `filesOnly/foldersOnly`, and gate chains together.
 - If registration fails, check elevation, `registration.json`, and the `regsvr32` bitness.
 
@@ -270,7 +269,7 @@ src/icons/              SVG/BMP icon providers
 src/menu/               Configuration, filtering, insertion, and invocation
 src/registry/           COM/Shell registry helpers
 tools/                  Build helpers, registration scripts, and validation
-scripts/                Repository rules checker and its tests
+scripts/                Vendored RepoRules checker
 tests/                  CTest unit tests
 third_party/            Third-party libraries (nlohmann/json, NanoSVG)
 docs/                   Architecture and validation documentation

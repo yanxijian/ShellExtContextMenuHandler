@@ -6,7 +6,7 @@
 [![License: Ms-PL](https://img.shields.io/badge/License-Ms--PL-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](https://www.microsoft.com/windows)
 
-<!-- translated-from: README.md sha256:9420ebd75ea5 -->
+<!-- translated-from: README.md sha256:06cc5eb9ddfb -->
 
 Microsoft の C++ シェル拡張サンプルを出発点にした、設定可能な Windows エクスプローラーのコンテキストメニュー拡張です。メニュー項目、Shell の登録ターゲット、フィルタ、ゲート、実行器、アイコンを設定で変えられ、込み入った挙動は C++ 側に置きます。
 
@@ -29,7 +29,7 @@ Microsoft の C++ シェル拡張サンプルを出発点にした、設定可�
 - 組み込みゲート：`extensionPass`、`jsonFilter`、`presentationPass`、`demo:hideTemp`、`demo:readOnlyDisable`。組み込み実行器：`messageBox`、`launch`、`demo:actionLog`。
 - ビルド出力に、ダブルクリックで使える `register.bat` と `unregister.bat` を含みます（UAC 昇格付き）。DLL のビット数に合わせて `System32` か `SysWOW64` の `regsvr32` を選びます。
 - `[ShellExt]` を頭に付けた `OutputDebugString` によるデバッグログ。
-- CTest の単体テストを同梱し、設定の解析、プレースホルダーの展開、コンテキストの組み立て、起動コマンドの解決、登録設定の解析、COM 例外の境界を確認します。CI で自動実行します。
+- CTest の単体テストを同梱し、設定の解析とキャッシュの無効化、プレースホルダーの展開、パスの補助関数、コンテキストの組み立て、起動コマンドの解決、登録トランザクションのロールバック、登録設定の解析、ゲート／実行器の連鎖、JSON フィルタ、`QueryContextMenu`／`InvokeCommand` の動作、COM 例外の境界を確認します。CI で自動実行します。
 
 ## クイックスタート
 
@@ -79,7 +79,7 @@ DLL の出力ディレクトリで `register.bat` をダブルクリックしま
 .\tools\register.ps1 -Action unregister
 ```
 
-`register.ps1` は JSON の構文と登録ターゲットを検証し（Python があれば完全な検証も実行）、`registration.json` をコピーして `regsvr32` を呼び、登録が成功したときだけ `menu.json` と `config/icons/` をコピーします。登録に失敗した場合は以前の `registration.json` に戻します。DLL や設定を変えたら、いったん解除してから再登録してください。成功時は `SHChangeNotify` を送るため、通常はエクスプローラーの再起動は不要です。`registration.json` が不正なら、既存のレジストリを変えずに登録が失敗します。
+`register.ps1` は JSON の構文と登録ターゲットを検証し（Python があれば完全な検証も実行）、`registration.json` をコピーして `regsvr32` を呼び、登録が成功したときだけ `menu.json` と `config/icons/` をコピーします。登録に失敗した場合は以前の `registration.json` に戻します。`menu.json` を変更した場合は、次回メニューを開いたときに設定が自動で再読み込みされます。DLL や `registration.json` を変えたら、いったん解除してから再登録してください。成功時は `SHChangeNotify` を送りますが、`explorer.exe` に読み込み済みの DLL は解放されないため、DLL を差し替えたときはエクスプローラーを再起動してください。`registration.json` が不正なら、既存のレジストリを変えずに登録が失敗します。
 
 `register.bat`／`unregister.bat` と `register.ps1` は DLL の PE マシンタイプを見て、対応する `regsvr32`（x64 なら `System32`、x86 なら `SysWOW64`）を選びます。
 
@@ -105,7 +105,6 @@ DLL の出力ディレクトリで `register.bat` をダブルクリックしま
 ```powershell
 python scripts/repo_rules.py check --config repo-rules.json   # 検査
 python scripts/repo_rules.py fix   --config repo-rules.json   # BOM/改行の修復
-python -m unittest discover -s scripts/tests -v
 ```
 
 任意で `git config core.hooksPath .githooks` により pre-commit フックを入れられます。規則とレビューの優先順位は [AGENTS.md](AGENTS.md)、進め方は [CONTRIBUTING.en.md](CONTRIBUTING.en.md)、非公開での報告は [SECURITY.en.md](SECURITY.en.md) を参照してください。
@@ -205,8 +204,8 @@ python -m unittest discover -s scripts/tests -v
 
 `launch` の動作は、実行ファイルを `actionCommand` から明示的に解決してから起動します：
 
-- 引用符で囲まれたパスはそのまま使う。
-- 引用符が無く空白を含むパスは、CreateProcess の文書化された前方一致探索に従う。
+- 引用符で囲まれた絶対パスはそのまま使う。
+- 引用符が無く空白を含む絶対パスは、CreateProcess の文書化された前方一致探索に従う。引用符の有無を問わず相対パスは拒否する。
 - コマンド名だけの場合（`notepad.exe` など）は、システムのディレクトリと PATH の絶対パスからのみ解決する。**現在のディレクトリは決して探索しない**ので、同名の実行ファイルに乗っ取られない。
 - 解決できないコマンドは起動せず、ログに残して拒否する。
 
@@ -250,13 +249,13 @@ Extension ゲートは拡張が関与するか、Item ゲートは候補に入�
 
 ### COM の登録を変える
 
-登録の入口は `src/extension/dllmain.cpp`、レジストリの補助は `src/registry/Reg.cpp` にあります。部分的な登録失敗時のロールバック、解除の冪等性、旧ターゲットの掃除を保ってください。削除してよいのは本プロジェクトの CLSID のサブキーだけで、`ContextMenuHandlers` の親キーごと消してはいけません。
+登録の入口は `src/extension/dllmain.cpp`、レジストリの補助は `src/registry/Reg.cpp` にあります。部分的な登録失敗時のクリーンアップ（インストール前の状態に戻すのではなく、設定されたすべてのターゲットと CLSID の項目を削除する）、解除の冪等性、旧ターゲットの掃除を保ってください。削除してよいのは本プロジェクトの CLSID のサブキーだけで、`ContextMenuHandlers` の親キーごと消してはいけません。
 
 ## デバッグとトラブルシューティング
 
 - DebugView で `[ShellExt]` のログを見る。
 - DLL のビット数をエクスプローラーに合わせる。
-- DLL や設定を変えたら再登録する。必要ならエクスプローラーを再起動する。
+- DLL や `registration.json` を変えたら再登録する。エクスプローラーが読み込み済みの DLL を差し替えたらエクスプローラーを再起動する。`menu.json` の変更は次回メニューを開いたときに再読み込みされる。
 - メニューが出ないときは、登録ターゲット、項目の `targets`、`filesOnly`／`foldersOnly`、ゲートの連鎖をまとめて確認する。
 - 登録に失敗するときは、昇格、`registration.json`、`regsvr32` のビット数を確認する。
 
@@ -272,7 +271,7 @@ src/icons/              SVG/BMP アイコンのプロバイダ
 src/menu/               設定、フィルタ、挿入、呼び出し
 src/registry/           COM/Shell のレジストリ補助
 tools/                  ビルド補助、登録スクリプト、検証
-scripts/                リポジトリ規則のチェッカーとそのテスト
+scripts/                同梱の RepoRules チェッカー
 tests/                  CTest の単体テスト
 third_party/            サードパーティ（nlohmann/json、NanoSVG）
 docs/                   アーキテクチャと検証のドキュメント

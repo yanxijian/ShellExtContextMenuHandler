@@ -38,11 +38,6 @@ IActionExecutor* ExecutorRegistry::GetExecutor(const std::wstring& name) const
 	return it == m_executors.end() ? nullptr : it->second.get();
 }
 
-bool ExecutorRegistry::ExecuteChain(const MenuContext& context, const MenuAction& action, HWND hwnd) const
-{
-	return ExecuteChain(context, action, hwnd, m_chainOrder);
-}
-
 bool ExecutorRegistry::ExecuteChain(const MenuContext& context, const MenuAction& action, HWND hwnd,
 									const std::vector<std::wstring>& executorNames) const
 {

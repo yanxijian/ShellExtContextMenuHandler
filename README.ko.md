@@ -6,7 +6,7 @@
 [![License: Ms-PL](https://img.shields.io/badge/License-Ms--PL-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](https://www.microsoft.com/windows)
 
-<!-- translated-from: README.md sha256:9420ebd75ea5 -->
+<!-- translated-from: README.md sha256:06cc5eb9ddfb -->
 
 Microsoft의 C++ 셸 확장 샘플을 출발점으로 한, 설정 가능한 Windows 탐색기 상황에 맞는 메뉴(컨텍스트 메뉴) 확장입니다. 메뉴 항목, Shell 등록 대상, 필터, 게이트, 실행기, 아이콘을 설정으로 바꾸고, 복잡한 동작은 C++에 둡니다.
 
@@ -29,7 +29,7 @@ Microsoft의 C++ 셸 확장 샘플을 출발점으로 한, 설정 가능한 Wind
 - 내장 게이트: `extensionPass`, `jsonFilter`, `presentationPass`, `demo:hideTemp`, `demo:readOnlyDisable`. 내장 실행기: `messageBox`, `launch`, `demo:actionLog`.
 - 빌드 산출물에 더블클릭으로 쓸 수 있는 `register.bat`과 `unregister.bat`이 들어 있습니다(UAC 승격 포함). DLL 비트수에 맞춰 `System32` 또는 `SysWOW64`의 `regsvr32`를 고릅니다.
 - `[ShellExt]` 접두사를 붙인 `OutputDebugString` 디버그 로그.
-- CTest 단위 테스트를 함께 제공하며, 설정 파싱, 자리표시자 확장, 컨텍스트 구성, 실행 명령 해석, 등록 설정 파싱, COM 예외 경계를 확인합니다. CI가 자동으로 돌립니다.
+- CTest 단위 테스트를 함께 제공하며, 설정 파싱과 캐시 무효화, 자리표시자 확장, 경로 도우미, 컨텍스트 구성, 실행 명령 해석, 등록 트랜잭션 롤백, 등록 설정 파싱, 게이트/실행기 체인, JSON 필터링, `QueryContextMenu`/`InvokeCommand` 동작, COM 예외 경계를 확인합니다. CI가 자동으로 돌립니다.
 
 ## 빠른 시작
 
@@ -79,7 +79,7 @@ DLL 출력 디렉터리에서 `register.bat`을 더블클릭합니다. 배치 �
 .\tools\register.ps1 -Action unregister
 ```
 
-`register.ps1`은 JSON 문법과 등록 대상을 검증하고(Python이 있으면 전체 검증도 실행), `registration.json`을 복사한 뒤 `regsvr32`를 호출하며, 등록이 성공한 뒤에만 `menu.json`과 `config/icons/`를 복사합니다. 등록이 실패하면 이전 `registration.json`으로 되돌립니다. DLL이나 설정을 바꾸면 해제했다가 다시 등록하세요. 성공 시 `SHChangeNotify`를 보내므로 보통 탐색기를 다시 시작할 필요가 없습니다. `registration.json`이 잘못되면 기존 레지스트리를 바꾸지 않고 등록이 실패합니다.
+`register.ps1`은 JSON 문법과 등록 대상을 검증하고(Python이 있으면 전체 검증도 실행), `registration.json`을 복사한 뒤 `regsvr32`를 호출하며, 등록이 성공한 뒤에만 `menu.json`과 `config/icons/`를 복사합니다. 등록이 실패하면 이전 `registration.json`으로 되돌립니다. `menu.json`을 바꾸면 다음에 상황 메뉴를 열 때 설정이 자동으로 다시 로드됩니다. DLL이나 `registration.json`을 바꾸면 해제했다가 다시 등록하세요. 성공 시 `SHChangeNotify`를 보내지만 `explorer.exe`에 이미 로드된 DLL은 언로드되지 않으므로 DLL을 교체한 뒤에는 탐색기를 다시 시작하세요. `registration.json`이 잘못되면 기존 레지스트리를 바꾸지 않고 등록이 실패합니다.
 
 `register.bat`/`unregister.bat`과 `register.ps1`은 DLL의 PE 머신 타입을 보고 맞는 `regsvr32`를 고릅니다(x64는 `System32`, x86은 `SysWOW64`).
 
@@ -105,7 +105,6 @@ DLL 출력 디렉터리에서 `register.bat`을 더블클릭합니다. 배치 �
 ```powershell
 python scripts/repo_rules.py check --config repo-rules.json   # 검사
 python scripts/repo_rules.py fix   --config repo-rules.json   # BOM/줄바꿈 복구
-python -m unittest discover -s scripts/tests -v
 ```
 
 원하면 `git config core.hooksPath .githooks`로 pre-commit 훅을 넣을 수 있습니다. 규칙과 리뷰 우선순위는 [AGENTS.md](AGENTS.md), 진행 방식은 [CONTRIBUTING.en.md](CONTRIBUTING.en.md), 비공개 제보는 [SECURITY.en.md](SECURITY.en.md)를 보세요.
@@ -205,8 +204,8 @@ python -m unittest discover -s scripts/tests -v
 
 `launch` 동작은 실행 파일을 `actionCommand`에서 명시적으로 해석한 뒤 시작합니다:
 
-- 따옴표로 감싼 경로는 그대로 쓴다.
-- 따옴표가 없고 공백이 있는 경로는 CreateProcess 문서에 적힌 접두사 점진 탐색을 따른다.
+- 따옴표로 감싼 절대 경로는 그대로 쓴다.
+- 따옴표가 없고 공백이 있는 절대 경로는 CreateProcess 문서에 적힌 접두사 점진 탐색을 따른다. 따옴표 여부와 관계없이 상대 실행 경로는 거부한다.
 - 명령 이름만 있는 경우(`notepad.exe` 등)는 시스템 디렉터리와 PATH의 절대 경로에서만 해석한다. **현재 디렉터리는 절대 탐색하지 않으므로** 같은 이름의 실행 파일에 가로채이지 않는다.
 - 해석할 수 없는 명령은 실행하지 않고 로그를 남긴 뒤 거부한다.
 
@@ -250,13 +249,13 @@ Extension 게이트는 확장이 참여할지, Item 게이트는 후보에 들�
 
 ### COM 등록 변경
 
-등록 진입점은 `src/extension/dllmain.cpp`, 레지스트리 도우미는 `src/registry/Reg.cpp`에 있습니다. 부분 등록 실패 시 롤백, 해제의 멱등성, 예전 대상 정리를 지키세요. 지워도 되는 것은 이 프로젝트의 CLSID 하위 키뿐이며, `ContextMenuHandlers` 상위 키를 통째로 지우면 안 됩니다.
+등록 진입점은 `src/extension/dllmain.cpp`, 레지스트리 도우미는 `src/registry/Reg.cpp`에 있습니다. 부분 등록 실패 시 정리(설치 전 상태로 되돌리는 것이 아니라 설정된 모든 대상과 CLSID 항목을 제거), 해제의 멱등성, 예전 대상 정리를 지키세요. 지워도 되는 것은 이 프로젝트의 CLSID 하위 키뿐이며, `ContextMenuHandlers` 상위 키를 통째로 지우면 안 됩니다.
 
 ## 디버깅과 문제 해결
 
 - DebugView로 `[ShellExt]` 로그를 본다.
 - DLL 비트수를 탐색기에 맞춘다.
-- DLL이나 설정을 바꾸면 다시 등록한다. 필요하면 탐색기를 다시 시작한다.
+- DLL이나 `registration.json`을 바꾸면 다시 등록한다. 탐색기에 이미 로드된 DLL을 교체한 뒤에는 탐색기를 다시 시작한다. `menu.json` 변경은 다음 메뉴에서 다시 로드된다.
 - 메뉴가 안 보이면 등록 대상, 항목의 `targets`, `filesOnly`/`foldersOnly`, 게이트 체인을 함께 확인한다.
 - 등록이 실패하면 승격, `registration.json`, `regsvr32` 비트수를 확인한다.
 
@@ -272,7 +271,7 @@ src/icons/              SVG/BMP 아이콘 프로바이더
 src/menu/               설정, 필터링, 삽입, 호출
 src/registry/           COM/Shell 레지스트리 도우미
 tools/                  빌드 도우미, 등록 스크립트, 검증
-scripts/                저장소 규칙 검사기와 그 테스트
+scripts/                내장 RepoRules 검사기
 tests/                  CTest 단위 테스트
 third_party/            서드파티(nlohmann/json, NanoSVG)
 docs/                   아키텍처와 검증 문서

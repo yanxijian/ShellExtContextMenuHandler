@@ -46,6 +46,17 @@ static std::wstring WriteTempJson(const wchar_t* name, const char* json)
 	return path;
 }
 
+static void SetFileLastWriteTime(const std::wstring& path, const FILETIME& fileTime)
+{
+	HANDLE handle = CreateFileW(path.c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+								OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (handle != INVALID_HANDLE_VALUE)
+	{
+		SetFileTime(handle, nullptr, nullptr, &fileTime);
+		CloseHandle(handle);
+	}
+}
+
 static void PrintVec(const char* name, const std::vector<std::wstring>& v)
 {
 	printf("   %s = [", name);
@@ -271,6 +282,26 @@ int main()
 			R"({"schemaVersion":2,"menuItems":[{"id":"a","label":"A","verb":"va"}]})");
 		MenuConfigDocument doc;
 		CHECK(!LoadMenuConfigDocument(path, doc));
+	}
+
+	printf("== C20: cached config reloads when the file changes ==\n");
+	{
+		const std::wstring path = WriteTempJson(L"c20.json", R"({"menuItems":[{"id":"a","label":"first","verb":"va"}]})");
+		MenuConfigDocument doc;
+		CHECK(LoadMenuConfigDocument(path, doc) && doc.items[0].label == L"first");
+
+		WriteTempJson(L"c20.json", R"({"menuItems":[{"id":"a","label":"second","verb":"va"}]})");
+		FILETIME fileTime = {};
+		GetSystemTimeAsFileTime(&fileTime);
+		ULARGE_INTEGER ticks = {};
+		ticks.LowPart = fileTime.dwLowDateTime;
+		ticks.HighPart = fileTime.dwHighDateTime;
+		ticks.QuadPart += 10000000ULL; // one second in 100 ns units
+		fileTime.dwLowDateTime = ticks.LowPart;
+		fileTime.dwHighDateTime = ticks.HighPart;
+		SetFileLastWriteTime(path, fileTime);
+
+		CHECK(LoadMenuConfigDocument(path, doc) && doc.items[0].label == L"second");
 	}
 
 	printf("\n%d/%d checks passed\n", g_total - g_failed, g_total);

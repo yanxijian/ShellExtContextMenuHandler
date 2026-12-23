@@ -16,6 +16,8 @@ function(shellext_test_target target)
         ${SHELLEXT_SOURCE_DIR}/src/actions
         ${SHELLEXT_SOURCE_DIR}/src/context
         ${SHELLEXT_SOURCE_DIR}/src/extension
+        ${SHELLEXT_SOURCE_DIR}/src/gates
+        ${SHELLEXT_SOURCE_DIR}/src/icons
         ${SHELLEXT_SOURCE_DIR}/src/menu
         ${SHELLEXT_SOURCE_DIR}/src/platform
     )
@@ -81,3 +83,35 @@ target_compile_definitions(shellext_test_launch_executor PRIVATE
     "MARKER_HELPER_PATH=L\"$<TARGET_FILE:shellext_marker_helper>\""
 )
 add_test(NAME launch_executor COMMAND shellext_test_launch_executor)
+
+# --- gate chain semantics and JsonFilterGate ----------------------------------
+add_executable(shellext_test_gate_registry
+    test_gate_registry.cpp
+    ../src/gates/GateRegistry.cpp
+    ../src/gates/JsonFilterGate.cpp
+    ../src/gates/DemoHideTempItemGate.cpp
+    ../src/gates/DemoReadOnlyPresentationGate.cpp
+)
+shellext_test_target(shellext_test_gate_registry)
+add_test(NAME gate_registry COMMAND shellext_test_gate_registry)
+
+# --- IContextMenu::InvokeCommand dispatch paths -------------------------------
+add_executable(shellext_test_invoke_command test_invoke_command.cpp)
+shellext_test_target(shellext_test_invoke_command)
+target_link_libraries(shellext_test_invoke_command PRIVATE Shlwapi)
+add_test(NAME invoke_command COMMAND shellext_test_invoke_command)
+
+# --- registry transaction / rollback against a disposable HKCU subtree -------
+add_executable(shellext_test_registry
+    test_registry.cpp
+    ../src/context/ShellTarget.cpp
+)
+shellext_test_target(shellext_test_registry)
+target_link_libraries(shellext_test_registry PRIVATE Advapi32)
+add_test(NAME registry COMMAND shellext_test_registry)
+
+# --- executor chain ordering and short-circuiting -----------------------------
+add_executable(shellext_test_executor_registry test_executor_registry.cpp)
+shellext_test_target(shellext_test_executor_registry)
+target_link_libraries(shellext_test_executor_registry PRIVATE Shlwapi)
+add_test(NAME executor_registry COMMAND shellext_test_executor_registry)

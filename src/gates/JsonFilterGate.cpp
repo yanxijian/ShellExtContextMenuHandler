@@ -59,6 +59,14 @@ bool JsonFilterGate::ShouldShow(const MenuContext& context, const MenuItemDef& i
 		return false;
 	}
 
+	// A directory-background context has no selected items even though it has a
+	// current folder, so the empty-selection rule must run before the
+	// foldersOnly checks that require context.hasFolders.
+	if (selectionCount == 0)
+	{
+		return filter.foldersOnly && !context.folderPath.empty();
+	}
+
 	if (filter.foldersOnly)
 	{
 		if (!context.hasFolders)
@@ -74,11 +82,6 @@ bool JsonFilterGate::ShouldShow(const MenuContext& context, const MenuItemDef& i
 	else if (filter.filesOnly && context.hasFolders && !context.hasFiles)
 	{
 		return false;
-	}
-
-	if (selectionCount == 0)
-	{
-		return filter.foldersOnly && !context.folderPath.empty();
 	}
 
 	for (const auto& selected : context.selected)

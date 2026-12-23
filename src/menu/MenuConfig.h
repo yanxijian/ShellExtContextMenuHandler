@@ -11,5 +11,4 @@ struct MenuConfigDocument
 };
 
 bool LoadMenuConfigDocument(const std::wstring& configPath, MenuConfigDocument& document);
-bool LoadMenuConfig(const std::wstring& configPath, std::vector<MenuItemDef>& items);
 std::vector<MenuItemDef> GetBuiltinMenuItems();

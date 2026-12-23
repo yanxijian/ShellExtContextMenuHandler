@@ -3,7 +3,7 @@ Module Name:  Reg.cpp
 Project:      CppShellExtContextMenuHandler
 Copyright (c) Microsoft Corporation.
 
-The file implements the reusable helper functions to register and unregister 
+The file implements the reusable helper functions to register and unregister
 in-process COM components and shell context menu handlers in the registry.
 
 RegisterInprocServer - register the in-process component in the registry.
@@ -15,16 +15,23 @@ This source is subject to the Microsoft Public License.
 See http://www.microsoft.com/opensource/licenses.mspx#Ms-PL.
 All other rights reserved.
 
-THIS CODE AND INFORMATION IS PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND, 
-EITHER EXPRESSED OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE IMPLIED 
+THIS CODE AND INFORMATION IS PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+EITHER EXPRESSED OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE IMPLIED
 WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE.
 \***************************************************************************/
 
 #include "Reg.h"
+
+#include "ShellLog.h"
+
+#include <algorithm>
 #include <strsafe.h>
 
 namespace
 {
+	const ShellTargetType kKnownTargets[] = {ShellTargetType::File, ShellTargetType::Directory, ShellTargetType::DirectoryBackground,
+											 ShellTargetType::Drive, ShellTargetType::FileSystemObject};
+
 	HRESULT DeleteRegistryTree(HKEY rootKey, PCWSTR subKey)
 	{
 		const LONG result = RegDeleteTree(rootKey, subKey);
@@ -35,309 +42,241 @@ namespace
 
 		return HRESULT_FROM_WIN32(result);
 	}
-} // namespace
 
-#pragma region Registry Helper Functions
-
-//
-//   FUNCTION: SetHKCRRegistryKeyAndValue
-//
-//   PURPOSE: The function creates a HKCR registry key and sets the specified
-//   registry value.
-//
-//   PARAMETERS:
-//   * pszSubKey - specifies the registry key under HKCR. If the key does not
-//     exist, the function will create the registry key.
-//   * pszValueName - specifies the registry value to be set. If pszValueName
-//     is NULL, the function will set the default value.
-//   * pszData - specifies the string data of the registry value.
-//
-//   RETURN VALUE:
-//   If the function succeeds, it returns S_OK. Otherwise, it returns an
-//   HRESULT error code.
-//
-HRESULT SetHKCRRegistryKeyAndValue(PCWSTR pszSubKey, PCWSTR pszValueName, PCWSTR pszData)
-{
-	HRESULT hr;
-	HKEY hKey = NULL;
-
-	// Creates the specified registry key. If the key already exists, the
-	// function opens it.
-	hr = HRESULT_FROM_WIN32(RegCreateKeyEx(HKEY_CLASSES_ROOT, pszSubKey, 0, NULL, REG_OPTION_NON_VOLATILE, KEY_WRITE, NULL, &hKey, NULL));
-
-	if (SUCCEEDED(hr))
+	HRESULT SetRegistryKeyAndValue(HKEY rootKey, PCWSTR subKey, PCWSTR valueName, PCWSTR data)
 	{
-		if (pszData != NULL)
+		HKEY hKey = NULL;
+		const LONG openResult = RegCreateKeyEx(rootKey, subKey, 0, NULL, REG_OPTION_NON_VOLATILE, KEY_WRITE, NULL, &hKey, NULL);
+		if (openResult != ERROR_SUCCESS)
 		{
-			// Set the specified value of the key. Per the documentation for
-			// RegSetValueEx, REG_SZ data must include the terminating null.
-			DWORD cbData = (lstrlen(pszData) + 1) * sizeof(*pszData);
-			hr = HRESULT_FROM_WIN32(RegSetValueEx(hKey, pszValueName, 0, REG_SZ, reinterpret_cast<const BYTE*>(pszData), cbData));
+			return HRESULT_FROM_WIN32(openResult);
+		}
+
+		HRESULT hr = S_OK;
+		if (data != NULL)
+		{
+			// Per RegSetValueEx documentation, REG_SZ data includes the terminating null.
+			const DWORD cbData = (lstrlen(data) + 1) * sizeof(*data);
+			hr = HRESULT_FROM_WIN32(RegSetValueEx(hKey, valueName, 0, REG_SZ, reinterpret_cast<const BYTE*>(data), cbData));
 		}
 
 		RegCloseKey(hKey);
+		return hr;
 	}
 
-	return hr;
-}
-
-//
-//   FUNCTION: GetHKCRRegistryKeyAndValue
-//
-//   PURPOSE: The function opens a HKCR registry key and gets the data for the
-//   specified registry value name.
-//
-//   PARAMETERS:
-//   * pszSubKey - specifies the registry key under HKCR. If the key does not
-//     exist, the function returns an error.
-//   * pszValueName - specifies the registry value to be retrieved. If
-//     pszValueName is NULL, the function will get the default value.
-//   * pszData - a pointer to a buffer that receives the value's string data.
-//   * cbData - specifies the size of the buffer in bytes.
-//
-//   RETURN VALUE:
-//   If the function succeeds, it returns S_OK. Otherwise, it returns an
-//   HRESULT error code. For example, if the specified registry key does not
-//   exist or the data for the specified value name was not set, the function
-//   returns COR_E_FILENOTFOUND (0x80070002).
-//
-HRESULT GetHKCRRegistryKeyAndValue(PCWSTR pszSubKey, PCWSTR pszValueName, PWSTR pszData, DWORD cbData)
-{
-	HRESULT hr;
-	HKEY hKey = NULL;
-
-	// Try to open the specified registry key.
-	hr = HRESULT_FROM_WIN32(RegOpenKeyEx(HKEY_CLASSES_ROOT, pszSubKey, 0, KEY_READ, &hKey));
-
-	if (SUCCEEDED(hr))
+	bool KeyExists(HKEY rootKey, PCWSTR subKey)
 	{
-		// Get the data for the specified value name.
-		hr = HRESULT_FROM_WIN32(RegQueryValueEx(hKey, pszValueName, NULL, NULL, reinterpret_cast<LPBYTE>(pszData), &cbData));
+		HKEY hKey = NULL;
+		if (RegOpenKeyEx(rootKey, subKey, 0, KEY_READ, &hKey) != ERROR_SUCCESS)
+		{
+			return false;
+		}
 
 		RegCloseKey(hKey);
+		return true;
 	}
 
-	return hr;
-}
+	void SetFirstFailure(HRESULT current, HRESULT& firstFailure)
+	{
+		if (FAILED(current) && SUCCEEDED(firstFailure))
+		{
+			firstFailure = current;
+		}
+	}
 
-#pragma endregion
+	HRESULT UnregisterTarget(HKEY rootKey, ShellTargetType targetType, const CLSID& clsid)
+	{
+		const PCWSTR fileType = GetShellTargetRegistryFileType(targetType);
+		return fileType == nullptr ? E_INVALIDARG : UnregisterShellExtContextMenuHandler(rootKey, fileType, clsid);
+	}
+} // namespace
 
-//
-//   FUNCTION: RegisterInprocServer
-//
-//   PURPOSE: Register the in-process component in the registry.
-//
-//   PARAMETERS:
-//   * pszModule - Path of the module that contains the component
-//   * clsid - Class ID of the component
-//   * pszFriendlyName - Friendly name
-//   * pszThreadModel - Threading model
-//
-//   NOTE: The function creates the HKCR\CLSID\{<CLSID>} key in the registry.
-//
-//   HKCR
-//   {
-//      NoRemove CLSID
-//      {
-//          ForceRemove {<CLSID>} = s '<Friendly Name>'
-//          {
-//              InprocServer32 = s '%MODULE%'
-//              {
-//                  val ThreadingModel = s '<Thread Model>'
-//              }
-//          }
-//      }
-//   }
-//
-HRESULT RegisterInprocServer(PCWSTR pszModule, const CLSID& clsid, PCWSTR pszFriendlyName, PCWSTR pszThreadModel)
+HRESULT RegisterInprocServer(HKEY rootKey, PCWSTR pszModule, const CLSID& clsid, PCWSTR pszFriendlyName, PCWSTR pszThreadModel)
 {
-	if (pszModule == NULL || pszThreadModel == NULL)
+	if (rootKey == NULL || pszModule == NULL || pszThreadModel == NULL)
 	{
 		return E_INVALIDARG;
 	}
 
-	HRESULT hr;
-
 	wchar_t szCLSID[MAX_PATH];
 	StringFromGUID2(clsid, szCLSID, ARRAYSIZE(szCLSID));
 
-	wchar_t szSubkey[MAX_PATH];
+	wchar_t szClsidSubkey[MAX_PATH];
+	HRESULT hr = StringCchPrintf(szClsidSubkey, ARRAYSIZE(szClsidSubkey), L"CLSID\\%s", szCLSID);
+	if (FAILED(hr))
+	{
+		return hr;
+	}
 
-	// Create the HKCR\CLSID\{<CLSID>} key.
-	hr = StringCchPrintf(szSubkey, ARRAYSIZE(szSubkey), L"CLSID\\%s", szCLSID);
+	const bool existedBefore = KeyExists(rootKey, szClsidSubkey);
+
+	hr = SetRegistryKeyAndValue(rootKey, szClsidSubkey, NULL, pszFriendlyName);
 	if (SUCCEEDED(hr))
 	{
-		hr = SetHKCRRegistryKeyAndValue(szSubkey, NULL, pszFriendlyName);
-
-		// Create the HKCR\CLSID\{<CLSID>}\InprocServer32 key.
+		wchar_t szInprocSubkey[MAX_PATH];
+		hr = StringCchPrintf(szInprocSubkey, ARRAYSIZE(szInprocSubkey), L"CLSID\\%s\\InprocServer32", szCLSID);
 		if (SUCCEEDED(hr))
 		{
-			hr = StringCchPrintf(szSubkey, ARRAYSIZE(szSubkey), L"CLSID\\%s\\InprocServer32", szCLSID);
+			hr = SetRegistryKeyAndValue(rootKey, szInprocSubkey, NULL, pszModule);
 			if (SUCCEEDED(hr))
 			{
-				// Set the default value of the InprocServer32 key to the
-				// path of the COM module.
-				hr = SetHKCRRegistryKeyAndValue(szSubkey, NULL, pszModule);
-				if (SUCCEEDED(hr))
-				{
-					// Set the threading model of the component.
-					hr = SetHKCRRegistryKeyAndValue(szSubkey, L"ThreadingModel", pszThreadModel);
-				}
+				hr = SetRegistryKeyAndValue(rootKey, szInprocSubkey, L"ThreadingModel", pszThreadModel);
 			}
 		}
 	}
 
-	return hr;
-}
-
-//
-//   FUNCTION: UnregisterInprocServer
-//
-//   PURPOSE: Unegister the in-process component in the registry.
-//
-//   PARAMETERS:
-//   * clsid - Class ID of the component
-//
-//   NOTE: The function deletes the HKCR\CLSID\{<CLSID>} key in the registry.
-//
-HRESULT UnregisterInprocServer(const CLSID& clsid)
-{
-	HRESULT hr = S_OK;
-
-	wchar_t szCLSID[MAX_PATH];
-	StringFromGUID2(clsid, szCLSID, ARRAYSIZE(szCLSID));
-
-	wchar_t szSubkey[MAX_PATH];
-
-	// Delete the HKCR\CLSID\{<CLSID>} key.
-	hr = StringCchPrintf(szSubkey, ARRAYSIZE(szSubkey), L"CLSID\\%s", szCLSID);
-	if (SUCCEEDED(hr))
+	if (FAILED(hr) && !existedBefore)
 	{
-		hr = DeleteRegistryTree(HKEY_CLASSES_ROOT, szSubkey);
+		// Remove a partially created CLSID key, but never delete a pre-existing
+		// component registration that existed before this call.
+		DeleteRegistryTree(rootKey, szClsidSubkey);
 	}
 
 	return hr;
 }
 
-//
-//   FUNCTION: RegisterShellExtContextMenuHandler
-//
-//   PURPOSE: Register the context menu handler.
-//
-//   PARAMETERS:
-//   * pszFileType - The file type that the context menu handler is
-//     associated with. For example, '*' means all file types; '.txt' means
-//     all .txt files. The parameter must not be NULL.
-//   * clsid - Class ID of the component
-//   * pszFriendlyName - Friendly name
-//
-//   NOTE: The function creates the following key in the registry.
-//
-//   HKCR
-//   {
-//      NoRemove <File Type>
-//      {
-//          NoRemove shellex
-//          {
-//              NoRemove ContextMenuHandlers
-//              {
-//                  {<CLSID>} = s '<Friendly Name>'
-//              }
-//          }
-//      }
-//   }
-//
-HRESULT RegisterShellExtContextMenuHandler(PCWSTR pszFileType, const CLSID& clsid, PCWSTR pszFriendlyName)
+HRESULT UnregisterInprocServer(HKEY rootKey, const CLSID& clsid)
 {
-	if (pszFileType == NULL)
+	if (rootKey == NULL)
 	{
 		return E_INVALIDARG;
 	}
 
-	HRESULT hr;
-
 	wchar_t szCLSID[MAX_PATH];
 	StringFromGUID2(clsid, szCLSID, ARRAYSIZE(szCLSID));
 
 	wchar_t szSubkey[MAX_PATH];
-
-	// If pszFileType starts with '.', try to read the default value of the
-	// HKCR\<File Type> key which contains the ProgID to which the file type
-	// is linked.
-	if (*pszFileType == L'.')
+	const HRESULT hr = StringCchPrintf(szSubkey, ARRAYSIZE(szSubkey), L"CLSID\\%s", szCLSID);
+	if (FAILED(hr))
 	{
-		wchar_t szDefaultVal[260];
-		hr = GetHKCRRegistryKeyAndValue(pszFileType, NULL, szDefaultVal, sizeof(szDefaultVal));
-
-		// If the key exists and its default value is not empty, use the
-		// ProgID as the file type.
-		if (SUCCEEDED(hr) && szDefaultVal[0] != L'\0')
-		{
-			pszFileType = szDefaultVal;
-		}
+		return hr;
 	}
 
-	// Create the key HKCR\<File Type>\shellex\ContextMenuHandlers\{<CLSID>}
-	hr = StringCchPrintf(szSubkey, ARRAYSIZE(szSubkey), L"%s\\shellex\\ContextMenuHandlers\\%s", pszFileType, szCLSID);
-	if (SUCCEEDED(hr))
-	{
-		// Set the default value of the key.
-		hr = SetHKCRRegistryKeyAndValue(szSubkey, NULL, pszFriendlyName);
-	}
-
-	return hr;
+	return DeleteRegistryTree(rootKey, szSubkey);
 }
 
-//
-//   FUNCTION: UnregisterShellExtContextMenuHandler
-//
-//   PURPOSE: Unregister the context menu handler.
-//
-//   PARAMETERS:
-//   * pszFileType - The file type that the context menu handler is
-//     associated with. For example, '*' means all file types; '.txt' means
-//     all .txt files. The parameter must not be NULL.
-//   * clsid - Class ID of the component
-//
-//   NOTE: The function removes the {<CLSID>} key under
-//   HKCR\<File Type>\shellex\ContextMenuHandlers in the registry.
-//
-HRESULT UnregisterShellExtContextMenuHandler(PCWSTR pszFileType, const CLSID& clsid)
+HRESULT RegisterShellExtContextMenuHandler(HKEY rootKey, PCWSTR pszFileType, const CLSID& clsid, PCWSTR pszFriendlyName)
 {
-	if (pszFileType == NULL)
+	if (rootKey == NULL || pszFileType == NULL)
 	{
 		return E_INVALIDARG;
 	}
 
-	HRESULT hr;
+	wchar_t szCLSID[MAX_PATH];
+	StringFromGUID2(clsid, szCLSID, ARRAYSIZE(szCLSID));
+
+	wchar_t szSubkey[MAX_PATH];
+	const HRESULT hr = StringCchPrintf(szSubkey, ARRAYSIZE(szSubkey), L"%s\\shellex\\ContextMenuHandlers\\%s", pszFileType, szCLSID);
+	if (FAILED(hr))
+	{
+		return hr;
+	}
+
+	return SetRegistryKeyAndValue(rootKey, szSubkey, NULL, pszFriendlyName);
+}
+
+HRESULT UnregisterShellExtContextMenuHandler(HKEY rootKey, PCWSTR pszFileType, const CLSID& clsid)
+{
+	if (rootKey == NULL || pszFileType == NULL)
+	{
+		return E_INVALIDARG;
+	}
 
 	wchar_t szCLSID[MAX_PATH];
 	StringFromGUID2(clsid, szCLSID, ARRAYSIZE(szCLSID));
 
 	wchar_t szSubkey[MAX_PATH];
-
-	// If pszFileType starts with '.', try to read the default value of the
-	// HKCR\<File Type> key which contains the ProgID to which the file type
-	// is linked.
-	if (*pszFileType == L'.')
+	const HRESULT hr = StringCchPrintf(szSubkey, ARRAYSIZE(szSubkey), L"%s\\shellex\\ContextMenuHandlers\\%s", pszFileType, szCLSID);
+	if (FAILED(hr))
 	{
-		wchar_t szDefaultVal[260];
-		hr = GetHKCRRegistryKeyAndValue(pszFileType, NULL, szDefaultVal, sizeof(szDefaultVal));
+		return hr;
+	}
 
-		// If the key exists and its default value is not empty, use the
-		// ProgID as the file type.
-		if (SUCCEEDED(hr) && szDefaultVal[0] != L'\0')
+	return DeleteRegistryTree(rootKey, szSubkey);
+}
+
+HRESULT RegisterShellExtension(HKEY rootKey, PCWSTR modulePath, const CLSID& clsid, PCWSTR friendlyClassName, PCWSTR friendlyMenuName,
+							   const std::vector<ShellTargetType>& registrations)
+{
+	if (rootKey == NULL || modulePath == NULL)
+	{
+		return E_INVALIDARG;
+	}
+
+	std::vector<ShellTargetType> registeredTargets;
+	bool inprocRegistered = false;
+
+	try
+	{
+		HRESULT hr = RegisterInprocServer(rootKey, modulePath, clsid, friendlyClassName, L"Apartment");
+		if (FAILED(hr))
 		{
-			pszFileType = szDefaultVal;
+			return hr;
 		}
-	}
+		inprocRegistered = true;
 
-	// Remove the HKCR\<File Type>\shellex\ContextMenuHandlers\{<CLSID>} key.
-	hr = StringCchPrintf(szSubkey, ARRAYSIZE(szSubkey), L"%s\\shellex\\ContextMenuHandlers\\%s", pszFileType, szCLSID);
-	if (SUCCEEDED(hr))
+		for (const ShellTargetType targetType : registrations)
+		{
+			// Track before writing so an exception between a successful call and
+			// the next loop iteration still gets cleaned up by the catch handler.
+			registeredTargets.push_back(targetType);
+			const PCWSTR fileType = GetShellTargetRegistryFileType(targetType);
+			hr = fileType == nullptr ? E_INVALIDARG : RegisterShellExtContextMenuHandler(rootKey, fileType, clsid, friendlyMenuName);
+			if (FAILED(hr))
+			{
+				for (const ShellTargetType registeredTarget : registeredTargets)
+				{
+					UnregisterTarget(rootKey, registeredTarget, clsid);
+				}
+				UnregisterInprocServer(rootKey, clsid);
+				return hr;
+			}
+		}
+
+		for (const ShellTargetType knownTarget : kKnownTargets)
+		{
+			if (std::find(registrations.begin(), registrations.end(), knownTarget) == registrations.end())
+			{
+				const HRESULT cleanupHr = UnregisterTarget(rootKey, knownTarget, clsid);
+				if (FAILED(cleanupHr))
+				{
+					ShellLog(L"Failed to remove legacy shell registration target; "
+							 L"keeping the current registration: %08X",
+							 cleanupHr);
+				}
+			}
+		}
+
+		return S_OK;
+	}
+	catch (...)
 	{
-		hr = DeleteRegistryTree(HKEY_CLASSES_ROOT, szSubkey);
+		for (const ShellTargetType registeredTarget : registeredTargets)
+		{
+			UnregisterTarget(rootKey, registeredTarget, clsid);
+		}
+		if (inprocRegistered)
+		{
+			UnregisterInprocServer(rootKey, clsid);
+		}
+		OutputDebugStringW(L"[ShellExt] Unhandled exception in RegisterShellExtension\n");
+		return E_FAIL;
+	}
+}
+
+HRESULT UnregisterShellExtension(HKEY rootKey, const CLSID& clsid)
+{
+	if (rootKey == NULL)
+	{
+		return E_INVALIDARG;
 	}
 
-	return hr;
+	HRESULT firstFailure = S_OK;
+	for (const ShellTargetType targetType : kKnownTargets)
+	{
+		SetFirstFailure(UnregisterTarget(rootKey, targetType, clsid), firstFailure);
+	}
+
+	SetFirstFailure(UnregisterInprocServer(rootKey, clsid), firstFailure);
+	return firstFailure;
 }

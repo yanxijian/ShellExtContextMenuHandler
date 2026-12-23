@@ -42,7 +42,6 @@ set(SHELL_EXT_SOURCES
     src/icons/SvgIconProvider.cpp
     src/icons/BitmapFileIconProvider.cpp
     src/icons/DefaultResourceIconProvider.cpp
-    src/menu/MenuActionHandler.cpp
     src/menu/MenuConfig.cpp
     src/menu/MenuGateChains.cpp
     src/menu/MenuProvider.cpp

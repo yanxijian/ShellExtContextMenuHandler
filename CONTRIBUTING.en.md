@@ -18,11 +18,10 @@ ctest --test-dir build -C Release --output-on-failure
 python tools/validate_menu_json.py
 ```
 
-Before pushing, run the repository rules and the checker tests:
+Before pushing, run the repository rules:
 
 ```powershell
 python scripts/repo_rules.py check --config repo-rules.json
-python -m unittest discover -s scripts/tests -v
 ```
 
 Install the optional pre-commit hook:

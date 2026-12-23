@@ -207,6 +207,20 @@ int main()
 		CHECK(!executor.Execute(context, action, nullptr));
 	}
 
+	printf("== H4-8: relative executable paths are rejected ==\n");
+	{
+		std::wstring resolved;
+		CHECK(!TryResolveApplicationName(L".\\marker.exe --flag", resolved));
+		CHECK(!TryResolveApplicationName(L"\".\\marker.exe\" --flag", resolved));
+
+		MenuContext context = SingleSelectionContext(g_baseDir + L"\\out_relative.txt");
+		MenuAction action;
+		action.type = MenuActionType::Launch;
+		action.command = L".\\marker.exe";
+		LaunchExecutor executor;
+		CHECK(!executor.Execute(context, action, nullptr));
+	}
+
 	SetEnvironmentVariableW(L"PATH", originalPath);
 	printf("\n%d/%d checks passed\n", g_total - g_failed, g_total);
 	return g_failed == 0 ? 0 : 1;

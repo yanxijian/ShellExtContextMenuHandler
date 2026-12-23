@@ -6,7 +6,7 @@
 [![License: Ms-PL](https://img.shields.io/badge/License-Ms--PL-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](https://www.microsoft.com/windows)
 
-<!-- translated-from: README.md sha256:9420ebd75ea5 -->
+<!-- translated-from: README.md sha256:06cc5eb9ddfb -->
 
 
 
@@ -31,7 +31,7 @@
 - 内置 Gate：`extensionPass`、`jsonFilter`、`presentationPass`、`demo:hideTemp`、`demo:readOnlyDisable`；内置 Executor：`messageBox`、`launch`、`demo:actionLog`。
 - 构建输出包含可双击的 `register.bat` 和 `unregister.bat`，会请求管理员权限调用 `regsvr32`；脚本会根据 DLL 位数选择 `System32` 或 `SysWOW64`。
 - 通过 `OutputDebugString` 输出 `[ShellExt]` 调试日志。
-- 内置 CTest 单元测试覆盖配置解析、占位符展开、上下文构建、启动命令解析、注册配置解析和 COM 异常边界，CI 自动运行。
+- 内置 CTest 单元测试覆盖配置解析与缓存失效、占位符展开、路径辅助函数、上下文构建、启动命令解析、注册事务回滚、注册配置解析、Gate/Executor 链、JSON 过滤、`QueryContextMenu`/`InvokeCommand` 行为和 COM 异常边界，CI 自动运行。
 
 ## 快速开始
 
@@ -81,7 +81,7 @@ icons/
 .\tools\register.ps1 -Action unregister
 ```
 
-使用 `register.ps1` 时，脚本会先校验两个 JSON 的格式和 registration 目标（本机有 Python 时还会运行完整校验器），复制 `registration.json` 后调用 `regsvr32`，注册成功后再复制 `menu.json` 和 `config/icons/`；注册失败会恢复原来的 `registration.json`。更新 DLL 或配置后，先卸载再重新注册；注册/卸载成功会发送 `SHChangeNotify`，通常无需重启 Explorer。`registration.json` 无效时注册直接失败，不会修改已有注册表。
+使用 `register.ps1` 时，脚本会先校验两个 JSON 的格式和 registration 目标（本机有 Python 时还会运行完整校验器），复制 `registration.json` 后调用 `regsvr32`，注册成功后再复制 `menu.json` 和 `config/icons/`；注册失败会恢复原来的 `registration.json`。修改 `menu.json` 后，下次打开右键菜单会自动重新加载配置。更新 DLL 或 `registration.json` 后，先卸载再重新注册；注册/卸载成功会发送 `SHChangeNotify`，但已加载进 `explorer.exe` 的 DLL 不会被卸载，因此替换 DLL 后需要重启 Explorer。`registration.json` 无效时注册直接失败，不会修改已有注册表。
 
 `register.bat`/`unregister.bat` 和 `register.ps1` 会根据 DLL 的 PE 位数选择匹配的 `regsvr32`（64 位用 `System32`，32 位用 `SysWOW64`）。
 
@@ -107,7 +107,6 @@ icons/
 ```powershell
 python scripts/repo_rules.py check --config repo-rules.json   # 检查
 python scripts/repo_rules.py fix   --config repo-rules.json   # 修复 BOM/行尾
-python -m unittest discover -s scripts/tests -v
 ```
 
 可选安装提交前钩子：`git config core.hooksPath .githooks`。完整规则和审查重点见 [AGENTS.md](AGENTS.md)，贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，安全问题见 [SECURITY.md](SECURITY.md)。
@@ -207,8 +206,8 @@ python -m unittest discover -s scripts/tests -v
 
 `launch` 动作在启动前显式解析 `actionCommand` 中的可执行文件：
 
-- 带引号的路径原样使用。
-- 不带引号且含空格的路径按 CreateProcess 文档规则做前缀渐进匹配。
+- 带引号的绝对路径原样使用。
+- 不带引号且含空格的绝对路径按 CreateProcess 文档规则做前缀渐进匹配；带引号或不带引号的相对可执行路径都会被拒绝。
 - 裸命令名（如 `notepad.exe`）只在系统目录和 PATH 的绝对项中搜索，**不搜索当前目录**，避免当前目录同名程序被劫持。
 - 解析失败时记录日志并拒绝启动。
 
@@ -252,13 +251,13 @@ Extension Gate 返回是否继续参与；Item Gate 返回是否进入候选集�
 
 ### 修改 COM 注册
 
-注册入口位于 `src/extension/dllmain.cpp`，注册表辅助函数位于 `src/registry/Reg.cpp`。注册流程必须保留部分失败回滚、重复执行幂等和旧目标清理逻辑。不要直接删除整个 `ContextMenuHandlers` 父键，只删除本项目 CLSID 对应的子键。
+注册入口位于 `src/extension/dllmain.cpp`，注册表辅助函数位于 `src/registry/Reg.cpp`。注册流程必须保留部分失败清理（移除本次涉及的所有配置目标和 CLSID 项，而不是恢复安装前状态）、重复执行幂等和旧目标清理逻辑。不要直接删除整个 `ContextMenuHandlers` 父键，只删除本项目 CLSID 对应的子键。
 
 ## 调试与排错
 
 - 使用 DebugView 查看 `[ShellExt]` 日志。
 - 确认 DLL 位数与 Explorer 位数一致。
-- 修改 DLL 或配置后重新注册，必要时重启 Explorer。
+- 修改 DLL 或 `registration.json` 后重新注册；替换 Explorer 已加载的 DLL 后需重启 Explorer。`menu.json` 的修改会在下次打开菜单时重新加载。
 - 如果菜单没有出现，先确认 `registration.json` 的目标、菜单项 `targets`、`filesOnly/foldersOnly` 和 Gate 链是否同时允许当前上下文。
 - 如果注册失败，检查管理员权限、`registration.json` 格式和 `regsvr32` 位数。
 
@@ -274,7 +273,7 @@ src/icons/              SVG/BMP 图标提供器
 src/menu/               配置、过滤、菜单插入和命令执行
 src/registry/           COM/Shell 注册表辅助
 tools/                  构建辅助、注册脚本和配置校验
-scripts/                仓库规则检查器及其测试
+scripts/                内置 RepoRules 检查器
 tests/                  CTest 单元测试
 third_party/            第三方库（nlohmann/json、NanoSVG）
 docs/                   架构与验证文档

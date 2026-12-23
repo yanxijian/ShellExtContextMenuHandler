@@ -1,6 +1,6 @@
 # Architecture
 
-<!-- translated-from: docs/ARCHITECTURE.md sha256:332e06797a87 -->
+<!-- translated-from: docs/ARCHITECTURE.md sha256:b0f1f92356ed -->
 
 **English** | [简体中文](ARCHITECTURE.md)
 
@@ -31,7 +31,7 @@ Explorer calls IContextMenu::InvokeCommand
   -> execute the configured executor chain
 ```
 
-If Gate 1 rejects the context or no candidate remains, the extension returns `E_FAIL`. Gate 3 only controls the final presentation state. Configuration is cached after its first load in the process and the cache is mutex-protected; unknown gate/executor names reject the document instead of acting as an unfiltered pass. Every COM entry point has a `try/catch(...)` firewall so exceptions cannot cross the ABI into Explorer.
+If Gate 1 rejects the context or no candidate remains, the extension returns `E_FAIL`. Gate 3 only controls the final presentation state. Configuration is cached in the process and validated by file path, size and last-write time, so an edited file reloads on the next menu request; the cache is mutex-protected. Unknown gate/executor names reject the document instead of acting as an unfiltered pass. Every COM entry point has a `try/catch(...)` firewall so exceptions cannot cross the ABI into Explorer.
 
 ## Shell registration targets
 
@@ -51,7 +51,7 @@ Registration behavior:
 
 1. Read and strictly validate `registration.json`. An invalid file fails without modifying the registry, so an existing installation stays usable.
 2. Register the COM `InprocServer32` entry.
-3. Register each configured target; roll back this registration on failure.
+3. Register each configured target; if any target fails, clean up the run's registration (remove every configured target and the `InprocServer32` entry; this is a full cleanup, not a restore of the pre-install state).
 4. Remove known legacy targets that are not enabled; if cleanup fails, keep the current registration and log the failure.
 5. Send `SHChangeNotify(SHCNE_ASSOCCHANGED, ...)` so the Shell refreshes its associations.
 6. Unregistration removes all known targets and this project's CLSID; missing registry keys are treated as success and the same notification is sent.
@@ -97,7 +97,7 @@ Root chains can be overridden per menu item: an explicitly configured per-item c
 
 `schemaVersion` is optional and currently only `1` is accepted. After parsing, the document is validated for field types, required fields, Shell targets, gate/executor names, `actionType`, duplicate ids, and `actionCommand` on `launch` items. Any validation failure rejects the whole file and falls back to the built-in menu, so a partial configuration cannot silently widen filters.
 
-Target matching runs before gates and selection filters. An empty `targets` array preserves the generic filter behavior. Actions support `messageBox` and `launch`; `%1`, `%*`, `%D`, and `%N` are expanded before execution. `launch` explicitly resolves the executable first: quoted paths are used as-is, unquoted paths with spaces follow the CreateProcess prefix-progressive search, and bare command names are resolved from the system directories and absolute PATH entries only (never the current directory); unresolvable commands are logged and rejected. The command line is rebuilt with a quoted resolved application path so unquoted spaced executables keep their arguments. Placeholder expansion is single-pass, so replacement values containing `%1`/`%N` tokens are not expanded again. `%D` is computed with a dynamic `std::wstring` and is not limited by `MAX_PATH`.
+Target matching runs before gates and selection filters. An empty `targets` array preserves the generic filter behavior. Actions support `messageBox` and `launch`; `%1`, `%*`, `%D`, and `%N` are expanded before execution. `launch` explicitly resolves the executable first: quoted absolute paths are used as-is, unquoted absolute paths with spaces follow the CreateProcess prefix-progressive search, and bare command names are resolved from the system directories and absolute PATH entries only (never the current directory); relative executable paths, quoted or unquoted, are rejected, and unresolvable commands are logged and rejected. The command line is rebuilt with a quoted resolved application path so unquoted spaced executables keep their arguments. Placeholder expansion is single-pass, so replacement values containing `%1`/`%N` tokens are not expanded again. `%D` is computed with a dynamic `std::wstring` and is not limited by `MAX_PATH`.
 
 Long paths: `DragQueryFileW` is called twice to obtain the real length; directory backgrounds prefer `SHGetPathFromIDListEx`; file attribute reads retry with a `\\?\` extended path. Actual paths longer than `MAX_PATH` still require the system long-path policy and a long-path-aware Explorer.
 
@@ -115,7 +115,7 @@ To add a gate, implement the appropriate interface under `src/gates/` and regist
 
 ## Concurrency and caches
 
-`GateRegistry`, `ExecutorRegistry`, and `IconProviderRegistry` are constructed once on first use and are read-only afterwards; function-local static initialization is thread-safe. The process-wide `MenuConfig` cache is mutex-protected, and the DPI/OS caches use the same one-time-initialization pattern. Multiple Explorer UI threads therefore cannot race on mutable `std::map`/`std::wstring` state.
+`GateRegistry`, `ExecutorRegistry`, and `IconProviderRegistry` are constructed once on first use and are read-only afterwards; function-local static initialization is thread-safe. The process-wide `MenuConfig` cache is mutex-protected and keyed by path, size and last-write time, so a changed `menu.json` is re-parsed automatically; the DPI/OS caches use the same one-time-initialization pattern. Multiple Explorer UI threads therefore cannot race on mutable `std::map`/`std::wstring` state.
 
 ## Icon loading
 
@@ -139,7 +139,7 @@ src/menu/      configuration, filtering, insertion, invocation
 src/registry/  COM/Shell registry helpers and registration parser
 config/        menu.json, registration.json, icons/
 tools/         build helpers, register.ps1, BAT templates, validation
-scripts/       repository rules checker and its unit tests
+scripts/       vendored RepoRules checker
 tests/         CTest unit tests (compile the real sources)
 third_party/   third-party libraries (nlohmann/json)
 ```
@@ -162,11 +162,10 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 python tools/validate_menu_json.py
 python scripts/repo_rules.py check --config repo-rules.json
-python -m unittest discover -s scripts/tests -v
 git -c core.whitespace=cr-at-eol diff --check
 ```
 
-CI runs the Release build, unit tests (ctest), and menu validation on push/PR; the hygiene workflow runs the repository rules checker and its tests separately. Current CTest coverage includes the COM exception boundary, strict config parsing, placeholders including long `%D`, context building, registration config parsing, and launch argument preservation. Hand-written C/C++ follows `.clang-format`, `.editorconfig`, and `AGENTS.md`.
+CI runs the Release build, unit tests (ctest), and menu validation on push/PR; the hygiene workflow runs the repository rules checker separately and verifies that the vendored checker matches upstream RepoRules. Current CTest coverage includes the COM exception boundary, strict config parsing and cache invalidation, placeholders and path helpers (including long `%D` and trailing-backslash escaping), context building, registration config parsing, registry transaction rollback and idempotent cleanup against a disposable HKCU subtree, launch argument preservation and relative-path rejection, gate and executor chain semantics, the `JsonFilterGate` filter matrix, `QueryContextMenu` insertion, and `InvokeCommand` dispatch (Unicode/ANSI verbs and command offsets). Hand-written C/C++ follows `.clang-format`, `.editorconfig`, and `AGENTS.md`.
 
 ### Manual
 

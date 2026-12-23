@@ -29,7 +29,7 @@ Explorer 调用 IContextMenu::InvokeCommand
   -> ExecutorRegistry 按配置顺序执行动作
 ```
 
-Gate 1 没有通过或没有候选项时，扩展返回 `E_FAIL`；Gate 3 只影响当前菜单项的最终显示状态。配置在进程内首次加载后缓存，缓存访问有互斥保护；未知 Gate/Executor 名称会被拒绝并回退内置菜单，不会被当作“无过滤”放行。所有 COM 入口都有 `try/catch(...)` 防火墙，异常不会穿过 ABI 进入 Explorer。
+Gate 1 没有通过或没有候选项时，扩展返回 `E_FAIL`；Gate 3 只影响当前菜单项的最终显示状态。配置在进程内缓存，并按文件路径、大小和修改时间校验，文件变化后下次菜单请求自动重新加载；缓存访问有互斥保护；未知 Gate/Executor 名称会被拒绝并回退内置菜单，不会被当作“无过滤”放行。所有 COM 入口都有 `try/catch(...)` 防火墙，异常不会穿过 ABI 进入 Explorer。
 
 ## Shell 注册目标
 
@@ -49,7 +49,7 @@ Gate 1 没有通过或没有候选项时，扩展返回 `E_FAIL`；Gate 3 只影
 
 1. 读取并严格校验 `registration.json`。配置无效时直接失败，**不修改注册表**，已有安装保持可用。
 2. 注册 COM `InprocServer32`。
-3. 注册配置中的目标；任一目标失败时回滚本次注册。
+3. 注册配置中的目标；任一目标失败时清理本次涉及的注册（移除全部已配置目标及 `InprocServer32` 项，这是全量清理，不恢复注册前的旧状态）。
 4. 清理已知但未启用的旧目标；清理失败时保留当前注册并记录日志。
 5. 发送 `SHChangeNotify(SHCNE_ASSOCCHANGED, ...)` 通知 Shell 刷新关联。
 6. 卸载时清理所有已知目标和本项目 CLSID，目标不存在视为成功，并发送同样的通知。
@@ -100,7 +100,7 @@ Gate 和 Executor 只读取已构建的 `MenuContext`，不应在 Gate 内重复
 动作支持：
 
 - `messageBox`：展开占位符后显示 MessageBox。
-- `launch`：展开占位符后启动命令行。启动前显式解析可执行文件：带引号路径原样使用，不带引号且含空格的路径按 CreateProcess 规则渐进匹配，裸命令名只在系统目录和 PATH 绝对项中搜索（不搜索当前目录）；解析失败记录日志并拒绝启动。启动时用解析出的完整路径重新拼接带引号的 `lpCommandLine`，避免未加引号 exe 导致子进程 `argv` 错位。
+- `launch`：展开占位符后启动命令行。启动前显式解析可执行文件：带引号的绝对路径原样使用，不带引号且含空格的绝对路径按 CreateProcess 规则渐进匹配，裸命令名只在系统目录和 PATH 绝对项中搜索（不搜索当前目录）；带引号或不带引号的相对可执行路径都会被拒绝，解析失败记录日志并拒绝启动。启动时用解析出的完整路径重新拼接带引号的 `lpCommandLine`，避免未加引号 exe 导致子进程 `argv` 错位。
 
 占位符：`%1` 为第一个完整路径，`%*` 为所有路径，`%D` 为父目录，`%N` 为第一个对象或当前目录的名称。展开为单趟扫描，替换结果不会被重新解析，替换值中的 `%1`、`%N` 等 token 不会被再次展开。`%D` 由动态 `std::wstring` 计算，不受 `MAX_PATH` 限制。
 
@@ -122,7 +122,7 @@ Extension/Item 链按 AND 语义求值；Presentation 状态按 Hidden 优先于
 
 ## 并发与缓存
 
-`GateRegistry`、`ExecutorRegistry`、`IconProviderRegistry` 在首次使用时一次性构造，之后只读；使用 function-local static 保证初始化线程安全。`MenuConfig` 的进程级缓存由互斥量保护，`DpiProvider` 和 `OsVersion` 的缓存也使用线程安全的一次性初始化。Explorer 的多个 UI 线程不会同时写入 `std::map`/`std::wstring` 缓存。
+`GateRegistry`、`ExecutorRegistry`、`IconProviderRegistry` 在首次使用时一次性构造，之后只读；使用 function-local static 保证初始化线程安全。`MenuConfig` 的进程级缓存由互斥量保护，缓存键包含文件路径、大小和修改时间，`menu.json` 变化后自动重新解析；`DpiProvider` 和 `OsVersion` 的缓存也使用线程安全的一次性初始化。Explorer 的多个 UI 线程不会同时写入 `std::map`/`std::wstring` 缓存。
 
 ## 图标加载
 
@@ -146,7 +146,7 @@ src/menu/      配置解析、过滤、菜单插入和命令执行
 src/registry/  COM/Shell 注册表辅助和注册配置解析
 config/        menu.json、registration.json、icons/
 tools/         构建辅助、register.ps1、BAT 模板、配置校验
-scripts/       仓库规则检查器及其单元测试
+scripts/       内置 RepoRules 检查器
 tests/         CTest 单元测试（编译真实源码）
 third_party/   第三方库（nlohmann/json）
 ```
@@ -169,11 +169,10 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 python tools/validate_menu_json.py
 python scripts/repo_rules.py check --config repo-rules.json
-python -m unittest discover -s scripts/tests -v
 git -c core.whitespace=cr-at-eol diff --check
 ```
 
-CI 在 push/PR 时执行 Release 构建、单元测试（ctest）和菜单配置校验；hygiene workflow 另外执行仓库规则检查和检查器测试。当前 CTest 覆盖：COM 异常边界、配置严格解析、占位符（含长路径 `%D`）、上下文构建、注册配置解析和 launch 参数保留。手写 C/C++ 还应遵守根目录 `.clang-format`、`.editorconfig` 及 `AGENTS.md` 中的规则。
+CI 在 push/PR 时执行 Release 构建、单元测试（ctest）和菜单配置校验；hygiene workflow 另外执行仓库规则检查，并对比上游 RepoRules 校验内置检查器副本是否最新。当前 CTest 覆盖：COM 异常边界、配置严格解析与缓存失效、占位符与路径辅助函数（含长路径 `%D` 和尾随反斜杠转义）、上下文构建、注册配置解析、注册事务回滚与幂等清理（使用一次性 HKCU 子树）、launch 参数保留与相对路径拒绝、Gate 与 Executor 链语义、`JsonFilterGate` 过滤矩阵、`QueryContextMenu` 插入行为和 `InvokeCommand` 分派（Unicode/ANSI 动词与命令偏移）。手写 C/C++ 还应遵守根目录 `.clang-format`、`.editorconfig` 及 `AGENTS.md` 中的规则。
 
 ### 手动
 

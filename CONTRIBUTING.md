@@ -18,11 +18,10 @@ ctest --test-dir build -C Release --output-on-failure
 python tools/validate_menu_json.py
 ```
 
-提交前运行仓库规则和检查器测试：
+提交前运行仓库规则：
 
 ```powershell
 python scripts/repo_rules.py check --config repo-rules.json
-python -m unittest discover -s scripts/tests -v
 ```
 
 可选安装 pre-commit hook：

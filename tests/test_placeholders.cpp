@@ -107,6 +107,27 @@ int main()
 		CHECK_EQ(ExpandActionPlaceholders(L"%D", ctx), expectedParent);
 	}
 
+	printf("== P11: QuotePath escapes trailing backslashes and quotes ==\n");
+	{
+		CHECK_EQ(QuotePath(L""), std::wstring(L"\"\""));
+		CHECK_EQ(QuotePath(L"C:\\dir\\"), std::wstring(L"C:\\dir\\"));
+		const std::wstring expectedTrailing = L"\"" + std::wstring(L"C:\\my dir\\") + L"\\" + L"\"";
+		CHECK_EQ(QuotePath(L"C:\\my dir\\"), expectedTrailing);
+		CHECK_EQ(QuotePath(L"C:\\my dir\\file.txt"), std::wstring(L"\"C:\\my dir\\file.txt\""));
+		CHECK_EQ(QuotePath(L"a\"b c"), std::wstring(L"\"a\\\"b c\""));
+	}
+
+	printf("== P12: GetParentDirectory and GetPathName edge cases ==\n");
+	{
+		CHECK_EQ(GetParentDirectory(L"C:\\"), std::wstring(L"C:\\"));
+		CHECK_EQ(GetParentDirectory(L"C:\\file.txt"), std::wstring(L"C:\\"));
+		CHECK_EQ(GetParentDirectory(L"C:\\dir\\sub"), std::wstring(L"C:\\dir"));
+		CHECK_EQ(GetParentDirectory(L"C:\\dir\\"), std::wstring(L"C:\\"));
+		CHECK_EQ(GetParentDirectory(L"\\\\server\\share\\file"), std::wstring(L"\\\\server\\share"));
+		CHECK_EQ(GetPathName(L"C:\\dir\\sub\\"), std::wstring(L"sub"));
+		CHECK_EQ(GetPathName(L"C:\\"), std::wstring(L"C:\\"));
+	}
+
 	printf("\n%d/%d checks passed\n", g_total - g_failed, g_total);
 	return g_failed == 0 ? 0 : 1;
 }

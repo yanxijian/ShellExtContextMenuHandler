@@ -122,7 +122,9 @@ namespace
 
 	// Mirrors the documented CreateProcess application-name search for an
 	// unquoted application path that contains spaces: successively longer
-	// prefixes are tried until an existing file is found.
+	// prefixes are tried until an existing file is found. Relative paths are
+	// rejected so resolution never depends on the host process's current
+	// directory.
 	bool TryResolveUnquotedPathedExecutable(const std::vector<std::wstring>& tokens, std::wstring& resolvedPath)
 	{
 		if (tokens.empty())
@@ -139,7 +141,7 @@ namespace
 				candidate += tokens[index];
 			}
 
-			if (candidate.find(L'\\') == std::wstring::npos && candidate.find(L'/') == std::wstring::npos)
+			if (!IsAbsoluteEntry(candidate))
 			{
 				continue;
 			}
@@ -187,6 +189,11 @@ namespace
 			if (token.empty() || IsBareExecutableName(token))
 			{
 				return !token.empty() && TryResolveBareExecutable(token, applicationName);
+			}
+
+			if (!IsAbsoluteEntry(token))
+			{
+				return false;
 			}
 
 			applicationName = token;

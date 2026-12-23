@@ -66,6 +66,35 @@ namespace
 		return true;
 	}
 
+	struct ConfigFileStamp
+	{
+		bool exists = false;
+		ULONGLONG lastWriteTime = 0;
+		ULONGLONG fileSize = 0;
+
+		bool operator==(const ConfigFileStamp& other) const
+		{
+			return exists == other.exists && lastWriteTime == other.lastWriteTime && fileSize == other.fileSize;
+		}
+	};
+
+	ConfigFileStamp GetConfigFileStamp(const std::wstring& path)
+	{
+		WIN32_FILE_ATTRIBUTE_DATA data = {};
+		if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data))
+		{
+			return ConfigFileStamp();
+		}
+
+		ConfigFileStamp stamp;
+		stamp.exists = true;
+		stamp.lastWriteTime =
+			(static_cast<ULONGLONG>(data.ftLastWriteTime.dwHighDateTime) << 32)
+			| static_cast<ULONGLONG>(data.ftLastWriteTime.dwLowDateTime);
+		stamp.fileSize = (static_cast<ULONGLONG>(data.nFileSizeHigh) << 32) | static_cast<ULONGLONG>(data.nFileSizeLow);
+		return stamp;
+	}
+
 	std::wstring Utf8ToWide(const std::string& value)
 	{
 		if (value.empty())
@@ -502,6 +531,7 @@ std::vector<MenuItemDef> GetBuiltinMenuItems()
 bool LoadMenuConfigDocument(const std::wstring& configPath, MenuConfigDocument& document)
 {
 	static std::wstring cachedConfigPath;
+	static ConfigFileStamp cachedFileStamp;
 	static MenuConfigDocument cachedDocument;
 	static bool hasCachedDocument = false;
 	static bool cachedLoadSucceeded = false;
@@ -509,11 +539,22 @@ bool LoadMenuConfigDocument(const std::wstring& configPath, MenuConfigDocument& 
 
 	std::lock_guard<std::mutex> cacheLock(cacheMutex);
 
-	if (hasCachedDocument && cachedConfigPath == configPath)
+	const ConfigFileStamp fileStamp = GetConfigFileStamp(configPath);
+	if (hasCachedDocument && cachedConfigPath == configPath && cachedFileStamp == fileStamp)
 	{
 		document = cachedDocument;
 		return cachedLoadSucceeded;
 	}
+
+	const auto cacheResult = [&](bool loadSucceeded)
+	{
+		cachedDocument = document;
+		cachedConfigPath = configPath;
+		cachedFileStamp = fileStamp;
+		hasCachedDocument = true;
+		cachedLoadSucceeded = loadSucceeded;
+		return loadSucceeded;
+	};
 
 	document = {};
 
@@ -523,11 +564,7 @@ bool LoadMenuConfigDocument(const std::wstring& configPath, MenuConfigDocument& 
 		document.items = GetBuiltinMenuItems();
 		ApplyDefaultMenuGateChains(document.globalChains);
 		ShellLog(L"Config not found, using built-in menu: %s", configPath.c_str());
-		cachedDocument = document;
-		cachedConfigPath = configPath;
-		hasCachedDocument = true;
-		cachedLoadSucceeded = false;
-		return false;
+		return cacheResult(false);
 	}
 
 	const Json root = Json::parse(jsonText, nullptr, false);
@@ -536,11 +573,7 @@ bool LoadMenuConfigDocument(const std::wstring& configPath, MenuConfigDocument& 
 		document.items = GetBuiltinMenuItems();
 		ApplyDefaultMenuGateChains(document.globalChains);
 		ShellLog(L"Failed to parse config, using built-in menu: %s", configPath.c_str());
-		cachedDocument = document;
-		cachedConfigPath = configPath;
-		hasCachedDocument = true;
-		cachedLoadSucceeded = false;
-		return false;
+		return cacheResult(false);
 	}
 
 	std::wstring validationError;
@@ -549,11 +582,7 @@ bool LoadMenuConfigDocument(const std::wstring& configPath, MenuConfigDocument& 
 		document.items = GetBuiltinMenuItems();
 		ApplyDefaultMenuGateChains(document.globalChains);
 		ShellLog(L"Invalid menu config (%s): %s", configPath.c_str(), validationError.c_str());
-		cachedDocument = document;
-		cachedConfigPath = configPath;
-		hasCachedDocument = true;
-		cachedLoadSucceeded = false;
-		return false;
+		return cacheResult(false);
 	}
 
 	// Config-specified chains fully replace the defaults; defaults only fill in
@@ -579,28 +608,12 @@ bool LoadMenuConfigDocument(const std::wstring& configPath, MenuConfigDocument& 
 		document.items = GetBuiltinMenuItems();
 		ApplyDefaultMenuGateChains(document.globalChains);
 		ShellLog(L"Failed to parse config, using built-in menu: %s", configPath.c_str());
-		cachedDocument = document;
-		cachedConfigPath = configPath;
-		hasCachedDocument = true;
-		cachedLoadSucceeded = false;
-		return false;
+		return cacheResult(false);
 	}
 
 	document.items = items;
 	ApplyDefaultMenuGateChains(document.globalChains);
 
 	ShellLog(L"Loaded %u menu item(s) from %s", static_cast<UINT>(document.items.size()), configPath.c_str());
-	cachedDocument = document;
-	cachedConfigPath = configPath;
-	hasCachedDocument = true;
-	cachedLoadSucceeded = true;
-	return true;
-}
-
-bool LoadMenuConfig(const std::wstring& configPath, std::vector<MenuItemDef>& items)
-{
-	MenuConfigDocument document;
-	const bool loaded = LoadMenuConfigDocument(configPath, document);
-	items = document.items;
-	return loaded;
+	return cacheResult(true);
 }

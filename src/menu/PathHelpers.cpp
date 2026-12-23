@@ -10,12 +10,44 @@ std::wstring QuotePath(const std::wstring& path)
 		return L"\"\"";
 	}
 
-	if (path.find(L' ') == std::wstring::npos && path.find(L'\t') == std::wstring::npos)
+	const bool needsQuotes = path.find_first_of(L" \t\"") != std::wstring::npos;
+	if (!needsQuotes)
 	{
 		return path;
 	}
 
-	return L"\"" + path + L"\"";
+	// Apply the CommandLineToArgvW quoting rules: backslashes before a quote
+	// (including the closing quote) must be doubled, and embedded quotes are
+	// escaped with backslashes.
+	std::wstring quoted;
+	quoted.reserve(path.size() + 4);
+	quoted.push_back(L'"');
+
+	size_t backslashes = 0;
+	for (const wchar_t ch : path)
+	{
+		if (ch == L'\\')
+		{
+			++backslashes;
+			continue;
+		}
+
+		if (ch == L'"')
+		{
+			quoted.append(backslashes * 2 + 1, L'\\');
+			quoted.push_back(L'"');
+			backslashes = 0;
+			continue;
+		}
+
+		quoted.append(backslashes, L'\\');
+		backslashes = 0;
+		quoted.push_back(ch);
+	}
+
+	quoted.append(backslashes * 2, L'\\');
+	quoted.push_back(L'"');
+	return quoted;
 }
 
 std::wstring JoinQuotedPaths(const std::vector<std::wstring>& paths)

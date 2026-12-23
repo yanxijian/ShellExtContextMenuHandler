@@ -70,27 +70,6 @@ namespace
 		path += fileName;
 		return true;
 	}
-
-	HRESULT RegisterShellTarget(ShellTargetType targetType)
-	{
-		const PCWSTR fileType = GetShellTargetRegistryFileType(targetType);
-		return fileType == nullptr ? E_INVALIDARG
-								   : RegisterShellExtContextMenuHandler(fileType, CLSID_FileContextMenuExt, L_Friendly_Menu_Name);
-	}
-
-	HRESULT UnregisterShellTarget(ShellTargetType targetType)
-	{
-		const PCWSTR fileType = GetShellTargetRegistryFileType(targetType);
-		return fileType == nullptr ? E_INVALIDARG : UnregisterShellExtContextMenuHandler(fileType, CLSID_FileContextMenuExt);
-	}
-
-	void SetFirstFailure(HRESULT current, HRESULT& firstFailure)
-	{
-		if (FAILED(current) && SUCCEEDED(firstFailure))
-		{
-			firstFailure = current;
-		}
-	}
 } // namespace
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, LPVOID lpReserved)
@@ -171,9 +150,6 @@ STDAPI DllCanUnloadNow(void)
 //
 STDAPI DllRegisterServer(void)
 {
-	std::vector<ShellTargetType> registeredTargets;
-	bool inprocRegistered = false;
-
 	try
 	{
 		const std::wstring modulePath = GetModuleFilePath(g_hInst);
@@ -201,45 +177,12 @@ STDAPI DllRegisterServer(void)
 			}
 		}
 
-		HRESULT hr = RegisterInprocServer(modulePath.c_str(), CLSID_FileContextMenuExt, L_Friendly_Class_Name, L"Apartment");
+		const HRESULT hr = RegisterShellExtension(HKEY_CLASSES_ROOT, modulePath.c_str(), CLSID_FileContextMenuExt, L_Friendly_Class_Name,
+												  L_Friendly_Menu_Name, registrations);
 		if (FAILED(hr))
 		{
+			SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 			return hr;
-		}
-		inprocRegistered = true;
-
-		for (const ShellTargetType targetType : registrations)
-		{
-			// Track before writing so an exception between a successful
-			// RegisterShellTarget call and the next loop iteration still gets
-			// rolled back by the catch handler.
-			registeredTargets.push_back(targetType);
-			hr = RegisterShellTarget(targetType);
-			if (FAILED(hr))
-			{
-				for (const ShellTargetType registeredTarget : registeredTargets)
-				{
-					UnregisterShellTarget(registeredTarget);
-				}
-				UnregisterInprocServer(CLSID_FileContextMenuExt);
-				return hr;
-			}
-		}
-
-		const ShellTargetType knownTargets[] = {ShellTargetType::File, ShellTargetType::Directory, ShellTargetType::DirectoryBackground,
-												ShellTargetType::Drive, ShellTargetType::FileSystemObject};
-		for (const ShellTargetType knownTarget : knownTargets)
-		{
-			if (std::find(registrations.begin(), registrations.end(), knownTarget) == registrations.end())
-			{
-				hr = UnregisterShellTarget(knownTarget);
-				if (FAILED(hr))
-				{
-					ShellLog(L"Failed to remove legacy shell registration target; "
-							 L"keeping the current registration: %08X",
-							 hr);
-				}
-			}
 		}
 
 		SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
@@ -247,16 +190,6 @@ STDAPI DllRegisterServer(void)
 	}
 	catch (...)
 	{
-		// Best-effort rollback if an allocation or unexpected exception occurs
-		// after the registry was modified.
-		for (const ShellTargetType registeredTarget : registeredTargets)
-		{
-			UnregisterShellTarget(registeredTarget);
-		}
-		if (inprocRegistered)
-		{
-			UnregisterInprocServer(CLSID_FileContextMenuExt);
-		}
 		SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 		OutputDebugStringW(L"[ShellExt] Unhandled exception in DllRegisterServer\n");
 		return E_FAIL;
@@ -272,19 +205,9 @@ STDAPI DllUnregisterServer(void)
 {
 	try
 	{
-		HRESULT firstFailure = S_OK;
-		const ShellTargetType knownTargets[] = {ShellTargetType::File, ShellTargetType::Directory, ShellTargetType::DirectoryBackground,
-												ShellTargetType::Drive, ShellTargetType::FileSystemObject};
-
-		for (const ShellTargetType targetType : knownTargets)
-		{
-			SetFirstFailure(UnregisterShellTarget(targetType), firstFailure);
-		}
-
-		SetFirstFailure(UnregisterInprocServer(CLSID_FileContextMenuExt), firstFailure);
+		const HRESULT hr = UnregisterShellExtension(HKEY_CLASSES_ROOT, CLSID_FileContextMenuExt);
 		SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
-
-		return firstFailure;
+		return hr;
 	}
 	catch (...)
 	{
