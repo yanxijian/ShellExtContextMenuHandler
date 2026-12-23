@@ -2,11 +2,10 @@
 
 #include "ShellLog.h"
 
-#include <nlohmann/json.hpp>
-
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
 #include <windows.h>
@@ -46,8 +45,8 @@ namespace
 		fclose(file);
 		content.assign(bytes.begin(), bytes.end());
 
-		if (content.size() >= 3 && static_cast<unsigned char>(content[0]) == 0xEF
-			&& static_cast<unsigned char>(content[1]) == 0xBB && static_cast<unsigned char>(content[2]) == 0xBF)
+		if (content.size() >= 3 && static_cast<unsigned char>(content[0]) == 0xEF && static_cast<unsigned char>(content[1]) == 0xBB
+			&& static_cast<unsigned char>(content[2]) == 0xBF)
 		{
 			content.erase(0, 3);
 		}

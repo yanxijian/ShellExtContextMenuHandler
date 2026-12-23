@@ -6,7 +6,7 @@
 [![License: Ms-PL](https://img.shields.io/badge/License-Ms--PL-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](https://www.microsoft.com/windows)
 
-<!-- translated-from: README.md sha256:2b15a396fdba -->
+<!-- translated-from: README.md sha256:b2cc5c102888 -->
 
 Microsoft の C++ シェル拡張サンプルを出発点にした、設定可能な Windows エクスプローラーのコンテキストメニュー拡張です。メニュー項目、Shell の登録ターゲット、フィルタ、ゲート、実行器、アイコンを設定で変えられ、込み入った挙動は C++ 側に置きます。
 
@@ -99,12 +99,14 @@ DLL の出力ディレクトリで `register.bat` をダブルクリックしま
 
 - C/C++ は UTF-8 BOM + CRLF、Markdown は CRLF、CMake・スクリプト・JSON・YAML は LF（`.gitattributes` / `.editorconfig` を参照）。
 - C/C++ の行は 140 桁以内。ヘッダーは `#pragma once` で始める。`#pragma comment(lib)` は禁止で、Windows のライブラリは CMake 経由でリンクする。
+- C/C++ ファイルは `.clang-format` に従い、CI が clang-format 20.1.8 で `scripts/format_source.py --check` を実行して確認する。
 - `CMakeLists.txt`、`src/resources/Version.rc`、`include/shell_ext/common.h` のバージョンが一致していること。[CHANGELOG.md](CHANGELOG.md) に `[Unreleased]` 節を保つこと。
 - Markdown の相対リンクと、日本語／英語のドキュメント対が解決できること。
 
 ```powershell
 python scripts/repo_rules.py check --config repo-rules.json   # 検査
 python scripts/repo_rules.py fix   --config repo-rules.json   # BOM/改行の修復
+python scripts/format_source.py --check                     # C/C++ 整形チェック
 ```
 
 任意で `git config core.hooksPath .githooks` により pre-commit フックを入れられます。規則とレビューの優先順位は [AGENTS.md](AGENTS.md)、進め方は [CONTRIBUTING.en.md](CONTRIBUTING.en.md)、非公開での報告は [SECURITY.en.md](SECURITY.en.md) を参照してください。

@@ -1,10 +1,10 @@
 ﻿// Verifies ExecutorRegistry chain ordering, short-circuiting and unknown names.
 // Compiles the REAL ExecutorRegistry.cpp and built-in executor sources.
-#include "../src/actions/ExecutorRegistry.cpp"
-#include "../src/actions/DemoActionLogExecutor.cpp"
-#include "../src/actions/MessageBoxExecutor.cpp"
-#include "../src/actions/LaunchExecutor.cpp"
 #include "../src/actions/ActionPlaceholders.cpp"
+#include "../src/actions/DemoActionLogExecutor.cpp"
+#include "../src/actions/ExecutorRegistry.cpp"
+#include "../src/actions/LaunchExecutor.cpp"
+#include "../src/actions/MessageBoxExecutor.cpp"
 #include "../src/menu/PathHelpers.cpp"
 
 #include <cstdio>
@@ -12,20 +12,22 @@
 #include <string>
 #include <vector>
 
-void ShellLog(PCWSTR, ...) {}
+void ShellLog(PCWSTR, ...)
+{
+}
 
 static int g_failed = 0;
 static int g_total = 0;
 
-#define CHECK(cond)                                                                                                                \
-	do                                                                                                                             \
-	{                                                                                                                              \
-		++g_total;                                                                                                                 \
-		if (!(cond))                                                                                                               \
-		{                                                                                                                          \
-			++g_failed;                                                                                                            \
-			printf("  FAIL(line %d): %s\n", __LINE__, #cond);                                                                       \
-		}                                                                                                                          \
+#define CHECK(cond)                                                                                                                        \
+	do                                                                                                                                     \
+	{                                                                                                                                      \
+		++g_total;                                                                                                                         \
+		if (!(cond))                                                                                                                       \
+		{                                                                                                                                  \
+			++g_failed;                                                                                                                    \
+			printf("  FAIL(line %d): %s\n", __LINE__, #cond);                                                                              \
+		}                                                                                                                                  \
 	} while (0)
 
 namespace

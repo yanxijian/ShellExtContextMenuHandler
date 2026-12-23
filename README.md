@@ -97,12 +97,14 @@ Mechanical rules come from [RepoRules](https://github.com/yanxijian/RepoRules) (
 
 - C/C++ is UTF-8 BOM + CRLF; Markdown is CRLF; CMake, scripts, JSON and YAML are LF (see `.gitattributes` / `.editorconfig`).
 - C/C++ lines stay within 140 columns; headers start with `#pragma once`; no `#pragma comment(lib)` - link Windows libraries through CMake.
+- C/C++ files match `.clang-format`; CI checks them with clang-format 20.1.8 (`scripts/format_source.py --check`).
 - `CMakeLists.txt`, `src/resources/Version.rc` and `include/shell_ext/common.h` must agree on the version; [CHANGELOG.md](CHANGELOG.md) keeps an `[Unreleased]` section.
 - Relative Markdown links and the Chinese/English document pairs must resolve.
 
 ```powershell
 python scripts/repo_rules.py check --config repo-rules.json   # check
 python scripts/repo_rules.py fix   --config repo-rules.json   # repair BOM/line endings
+python scripts/format_source.py --check                     # C/C++ formatting
 ```
 
 Optionally install the pre-commit hook with `git config core.hooksPath .githooks`. See [AGENTS.md](AGENTS.md) for the rules and review priorities, [CONTRIBUTING.en.md](CONTRIBUTING.en.md) for the workflow, and [SECURITY.en.md](SECURITY.en.md) for private reporting.

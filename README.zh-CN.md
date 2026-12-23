@@ -6,7 +6,7 @@
 [![License: Ms-PL](https://img.shields.io/badge/License-Ms--PL-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](https://www.microsoft.com/windows)
 
-<!-- translated-from: README.md sha256:2b15a396fdba -->
+<!-- translated-from: README.md sha256:b2cc5c102888 -->
 
 
 
@@ -101,12 +101,14 @@ icons/
 
 - C/C++ 使用 UTF-8 BOM + CRLF；Markdown 使用 CRLF；CMake、脚本、JSON、YAML 使用 LF（见 `.gitattributes` / `.editorconfig`）。
 - C/C++ 行宽不超过 140 列；头文件首行 `#pragma once`；不使用 `#pragma comment(lib)`，Windows 库统一通过 CMake 链接。
+- C/C++ 文件符合 `.clang-format`；CI 使用 clang-format 20.1.8 通过 `scripts/format_source.py --check` 检查。
 - `CMakeLists.txt`、`src/resources/Version.rc` 和 `include/shell_ext/common.h` 的版本号保持一致；[CHANGELOG.md](CHANGELOG.md) 保留 `[Unreleased]`。
 - Markdown 相对链接、README/架构文档的中英文互链必须可解析。
 
 ```powershell
 python scripts/repo_rules.py check --config repo-rules.json   # 检查
 python scripts/repo_rules.py fix   --config repo-rules.json   # 修复 BOM/行尾
+python scripts/format_source.py --check                     # C/C++ 格式化检查
 ```
 
 可选安装提交前钩子：`git config core.hooksPath .githooks`。完整规则和审查重点见 [AGENTS.md](AGENTS.md)，贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，安全问题见 [SECURITY.md](SECURITY.md)。

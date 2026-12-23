@@ -1,32 +1,35 @@
 ﻿// Verification harness for the nlohmann/json-based MenuConfig parser.
 // Includes the REAL MenuConfig.cpp and drives it through its public API.
+#include "../src/menu/MenuConfig.cpp"
+
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <string>
 #include <windows.h>
 
-#include "../src/menu/MenuConfig.cpp"
-
-void ShellLog(PCWSTR, ...) {}
+void ShellLog(PCWSTR, ...)
+{
+}
 
 static int g_failed = 0;
 static int g_total = 0;
 
-#define CHECK(cond)                                                                                                                \
-	do                                                                                                                             \
-	{                                                                                                                              \
-		++g_total;                                                                                                                 \
-		if (!(cond))                                                                                                               \
-		{                                                                                                                          \
-			++g_failed;                                                                                                            \
-			printf("  FAIL(line %d): %s\n", __LINE__, #cond);                                                                       \
-		}                                                                                                                          \
+#define CHECK(cond)                                                                                                                        \
+	do                                                                                                                                     \
+	{                                                                                                                                      \
+		++g_total;                                                                                                                         \
+		if (!(cond))                                                                                                                       \
+		{                                                                                                                                  \
+			++g_failed;                                                                                                                    \
+			printf("  FAIL(line %d): %s\n", __LINE__, #cond);                                                                              \
+		}                                                                                                                                  \
 	} while (0)
 
 static std::wstring WriteTempJson(const wchar_t* name, const char* json)
 {
-	static const std::wstring directory = []() {
+	static const std::wstring directory = []()
+	{
 		wchar_t tempDir[MAX_PATH] = {};
 		GetTempPathW(MAX_PATH, tempDir);
 		const std::filesystem::path path = std::wstring(tempDir) + L"shellext-tests/menu_config";
@@ -81,9 +84,8 @@ int main()
 
 	printf("== C2: earlier string value containing a later key name, valid JSON (T2b) ==\n");
 	{
-		const auto path = WriteTempJson(
-			L"c2.json",
-			R"({"menuItems":[{"id":"a","label":"A","verb":"realverb","helpText":"broken \"verb\" here"}]})");
+		const auto path =
+			WriteTempJson(L"c2.json", R"({"menuItems":[{"id":"a","label":"A","verb":"realverb","helpText":"broken \"verb\" here"}]})");
 		MenuConfigDocument doc;
 		const bool ok = LoadMenuConfigDocument(path, doc);
 		CHECK(ok);
@@ -94,8 +96,7 @@ int main()
 	printf("== C3: menuItems before root keys; item-level itemGates must not pollute root (T3) ==\n");
 	{
 		const auto path = WriteTempJson(
-			L"c3.json",
-			R"({"menuItems":[{"id":"a","label":"A","verb":"va","itemGates":["demo:hideTemp"]}],"itemGates":["customGate"]})");
+			L"c3.json", R"({"menuItems":[{"id":"a","label":"A","verb":"va","itemGates":["demo:hideTemp"]}],"itemGates":["customGate"]})");
 		MenuConfigDocument doc;
 		const bool ok = LoadMenuConfigDocument(path, doc);
 		CHECK(ok);
@@ -121,9 +122,7 @@ int main()
 
 	printf("== C5: ']' inside extension array element (T5) ==\n");
 	{
-		const auto path = WriteTempJson(
-			L"c5.json",
-			R"({"menuItems":[{"id":"a","label":"A","verb":"va","extensions":[".c]pp",".txt"]}]})");
+		const auto path = WriteTempJson(L"c5.json", R"({"menuItems":[{"id":"a","label":"A","verb":"va","extensions":[".c]pp",".txt"]}]})");
 		MenuConfigDocument doc;
 		const bool ok = LoadMenuConfigDocument(path, doc);
 		CHECK(ok);
@@ -193,7 +192,7 @@ int main()
 		MenuConfigDocument doc;
 		const bool ok = LoadMenuConfigDocument(path, doc);
 		CHECK(ok);
-		CHECK(doc.items[0].helpText == L"MyLabel");     // helpText defaults to label
+		CHECK(doc.items[0].helpText == L"MyLabel");		// helpText defaults to label
 		CHECK(doc.items[0].canonicalName == L"myverb"); // canonicalName defaults to verb
 		CHECK(doc.items[0].targets.size() == 1);
 	}
@@ -201,8 +200,7 @@ int main()
 	printf("== C12: unknown target rejects the whole document ==\n");
 	{
 		const auto path = WriteTempJson(
-			L"c12.json",
-			R"({"menuItems":[{"id":"a","label":"A","verb":"va","targets":["bogus"]},{"id":"b","label":"B","verb":"vb"}]})");
+			L"c12.json", R"({"menuItems":[{"id":"a","label":"A","verb":"va","targets":["bogus"]},{"id":"b","label":"B","verb":"vb"}]})");
 		MenuConfigDocument doc;
 		CHECK(!LoadMenuConfigDocument(path, doc));
 		CHECK(doc.items.size() == 1 && doc.items[0].id == L"display-file-name");
@@ -210,9 +208,7 @@ int main()
 
 	printf("== C13: config executors replace defaults (H2) ==\n");
 	{
-		const auto path = WriteTempJson(
-			L"c13.json",
-			R"({"executors":["launch"],"menuItems":[{"id":"a","label":"A","verb":"va"}]})");
+		const auto path = WriteTempJson(L"c13.json", R"({"executors":["launch"],"menuItems":[{"id":"a","label":"A","verb":"va"}]})");
 		MenuConfigDocument doc;
 		const bool ok = LoadMenuConfigDocument(path, doc);
 		CHECK(ok);
@@ -225,9 +221,7 @@ int main()
 
 	printf("== C14: legacy 'gates' root alias still works ==\n");
 	{
-		const auto path = WriteTempJson(
-			L"c14.json",
-			R"({"gates":["legacyGate"],"menuItems":[{"id":"a","label":"A","verb":"va"}]})");
+		const auto path = WriteTempJson(L"c14.json", R"({"gates":["legacyGate"],"menuItems":[{"id":"a","label":"A","verb":"va"}]})");
 		MenuConfigDocument doc;
 		const bool ok = LoadMenuConfigDocument(path, doc);
 		CHECK(ok);
@@ -237,8 +231,7 @@ int main()
 
 	printf("== C15: wrong targets type rejects the document ==\n");
 	{
-		const auto path = WriteTempJson(
-			L"c15.json", R"({"menuItems":[{"id":"a","label":"A","verb":"va","targets":"file"}]})");
+		const auto path = WriteTempJson(L"c15.json", R"({"menuItems":[{"id":"a","label":"A","verb":"va","targets":"file"}]})");
 		MenuConfigDocument doc;
 		CHECK(!LoadMenuConfigDocument(path, doc));
 		CHECK(doc.items.size() == 1 && doc.items[0].id == L"display-file-name");
@@ -246,40 +239,34 @@ int main()
 
 	printf("== C16: unknown actionType rejects the document ==\n");
 	{
-		const auto path = WriteTempJson(
-			L"c16.json", R"({"menuItems":[{"id":"a","label":"A","verb":"va","actionType":"launch2"}]})");
+		const auto path = WriteTempJson(L"c16.json", R"({"menuItems":[{"id":"a","label":"A","verb":"va","actionType":"launch2"}]})");
 		MenuConfigDocument doc;
 		CHECK(!LoadMenuConfigDocument(path, doc));
 	}
 
 	printf("== C17: launch without actionCommand rejects the document ==\n");
 	{
-		const auto path = WriteTempJson(
-			L"c17.json", R"({"menuItems":[{"id":"a","label":"A","verb":"va","actionType":"launch"}]})");
+		const auto path = WriteTempJson(L"c17.json", R"({"menuItems":[{"id":"a","label":"A","verb":"va","actionType":"launch"}]})");
 		MenuConfigDocument doc;
 		CHECK(!LoadMenuConfigDocument(path, doc));
 
 		const auto validPath = WriteTempJson(
-			L"c17b.json",
-			R"({"menuItems":[{"id":"a","label":"A","verb":"va","actionType":"launch","actionCommand":"notepad.exe %1"}]})");
+			L"c17b.json", R"({"menuItems":[{"id":"a","label":"A","verb":"va","actionType":"launch","actionCommand":"notepad.exe %1"}]})");
 		CHECK(LoadMenuConfigDocument(validPath, doc));
 		CHECK(doc.items[0].action.type == MenuActionType::Launch);
 	}
 
 	printf("== C18: duplicate ids reject the document ==\n");
 	{
-		const auto path = WriteTempJson(
-			L"c18.json",
-			R"({"menuItems":[{"id":"a","label":"A","verb":"va"},{"id":"a","label":"B","verb":"vb"}]})");
+		const auto path =
+			WriteTempJson(L"c18.json", R"({"menuItems":[{"id":"a","label":"A","verb":"va"},{"id":"a","label":"B","verb":"vb"}]})");
 		MenuConfigDocument doc;
 		CHECK(!LoadMenuConfigDocument(path, doc));
 	}
 
 	printf("== C19: unsupported menu schemaVersion rejects the document ==\n");
 	{
-		const auto path = WriteTempJson(
-			L"c19.json",
-			R"({"schemaVersion":2,"menuItems":[{"id":"a","label":"A","verb":"va"}]})");
+		const auto path = WriteTempJson(L"c19.json", R"({"schemaVersion":2,"menuItems":[{"id":"a","label":"A","verb":"va"}]})");
 		MenuConfigDocument doc;
 		CHECK(!LoadMenuConfigDocument(path, doc));
 	}

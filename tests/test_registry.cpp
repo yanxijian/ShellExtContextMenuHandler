@@ -7,20 +7,22 @@
 #include <string>
 #include <vector>
 
-void ShellLog(PCWSTR, ...) {}
+void ShellLog(PCWSTR, ...)
+{
+}
 
 static int g_failed = 0;
 static int g_total = 0;
 
-#define CHECK(cond)                                                                                                                \
-	do                                                                                                                             \
-	{                                                                                                                              \
-		++g_total;                                                                                                                 \
-		if (!(cond))                                                                                                               \
-		{                                                                                                                          \
-			++g_failed;                                                                                                            \
-			printf("  FAIL(line %d): %s\n", __LINE__, #cond);                                                                       \
-		}                                                                                                                          \
+#define CHECK(cond)                                                                                                                        \
+	do                                                                                                                                     \
+	{                                                                                                                                      \
+		++g_total;                                                                                                                         \
+		if (!(cond))                                                                                                                       \
+		{                                                                                                                                  \
+			++g_failed;                                                                                                                    \
+			printf("  FAIL(line %d): %s\n", __LINE__, #cond);                                                                              \
+		}                                                                                                                                  \
 	} while (0)
 
 static const CLSID kTestClsid = {0x11111111, 0x2222, 0x3333, {0x44, 0x44, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55}};
@@ -34,8 +36,8 @@ static bool CreateTestRoot(const wchar_t* name, HKEY& rootKey, std::wstring& pat
 {
 	path = RootPath(name);
 	HKEY key = nullptr;
-	const LONG result = RegCreateKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, nullptr,
-										&key, nullptr);
+	const LONG result =
+		RegCreateKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, nullptr, &key, nullptr);
 	if (result != ERROR_SUCCESS)
 	{
 		return false;
@@ -127,9 +129,9 @@ int main()
 		HKEY root = nullptr;
 		std::wstring path;
 		CHECK(CreateTestRoot(L"legacy", root, path));
-		const std::vector<ShellTargetType> allTargets = {
-			ShellTargetType::File, ShellTargetType::Directory, ShellTargetType::DirectoryBackground, ShellTargetType::Drive,
-			ShellTargetType::FileSystemObject};
+		const std::vector<ShellTargetType> allTargets = {ShellTargetType::File, ShellTargetType::Directory,
+														 ShellTargetType::DirectoryBackground, ShellTargetType::Drive,
+														 ShellTargetType::FileSystemObject};
 		CHECK(RegisterShellExtension(root, L"C:\\fake\\test.dll", kTestClsid, L"Friendly Class", L"Friendly Menu", allTargets) == S_OK);
 		CHECK(KeyExists(root, HandlerKey(L"Drive")));
 		CHECK(KeyExists(root, HandlerKey(L"AllFilesystemObjects")));

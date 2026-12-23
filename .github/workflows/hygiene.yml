@@ -34,6 +34,15 @@ jobs:
       - name: Check repository rules
         run: python3 scripts/repo_rules.py check --config repo-rules.json
 
+      - name: Install clang-format
+        run: |
+          python3 -m venv "$RUNNER_TEMP/format-venv"
+          "$RUNNER_TEMP/format-venv/bin/pip" install --quiet clang-format==20.1.8
+
+      - name: Check C/C++ formatting
+        run: |
+          "$RUNNER_TEMP/format-venv/bin/python" scripts/format_source.py --check
+
       - name: Checkout RepoRules
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

@@ -1,5 +1,5 @@
-﻿#include <windows.h>
-#include <cstdio>
+﻿#include <cstdio>
+#include <windows.h>
 
 int wmain(int argc, wchar_t** argv)
 {

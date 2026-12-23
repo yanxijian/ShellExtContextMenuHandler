@@ -8,15 +8,15 @@
 static int g_failed = 0;
 static int g_total = 0;
 
-#define CHECK_EQ(actual, expected)                                                                                                  \
-	do                                                                                                                              \
-	{                                                                                                                               \
-		++g_total;                                                                                                                  \
-		if (actual != expected)                                                                                                     \
-		{                                                                                                                           \
-			++g_failed;                                                                                                             \
-			printf("  FAIL(line %d):\n    got:      [%ls]\n    expected: [%ls]\n", __LINE__, actual.c_str(), expected.c_str());      \
-		}                                                                                                                           \
+#define CHECK_EQ(actual, expected)                                                                                                         \
+	do                                                                                                                                     \
+	{                                                                                                                                      \
+		++g_total;                                                                                                                         \
+		if (actual != expected)                                                                                                            \
+		{                                                                                                                                  \
+			++g_failed;                                                                                                                    \
+			printf("  FAIL(line %d):\n    got:      [%ls]\n    expected: [%ls]\n", __LINE__, actual.c_str(), expected.c_str());            \
+		}                                                                                                                                  \
 	} while (0)
 
 static MenuContext SingleFileContext(const wchar_t* path)
@@ -35,8 +35,7 @@ int main()
 	printf("== P1: file name contains literal %%N (contamination via %%1) ==\n");
 	{
 		const auto ctx = SingleFileContext(L"C:\\dir\\%N file.txt");
-		CHECK_EQ(ExpandActionPlaceholders(L"open %1 | name=%N", ctx),
-		         std::wstring(L"open \"C:\\dir\\%N file.txt\" | name=%N file.txt"));
+		CHECK_EQ(ExpandActionPlaceholders(L"open %1 | name=%N", ctx), std::wstring(L"open \"C:\\dir\\%N file.txt\" | name=%N file.txt"));
 	}
 
 	printf("== P2: file path contains literal %%D (contamination via %%1) ==\n");
@@ -63,7 +62,7 @@ int main()
 	{
 		const auto ctx = SingleFileContext(L"C:\\tools\\run %N.bat");
 		CHECK_EQ(ExpandActionPlaceholders(L"cmd.exe /c %1 --log %N", ctx),
-		         std::wstring(L"cmd.exe /c \"C:\\tools\\run %N.bat\" --log run %N.bat"));
+				 std::wstring(L"cmd.exe /c \"C:\\tools\\run %N.bat\" --log run %N.bat"));
 	}
 
 	printf("== P6: multiple selection %%* ==\n");

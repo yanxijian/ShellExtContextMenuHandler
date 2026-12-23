@@ -8,20 +8,22 @@
 #include <string>
 #include <vector>
 
-void ShellLog(PCWSTR, ...) {}
+void ShellLog(PCWSTR, ...)
+{
+}
 
 static int g_failed = 0;
 static int g_total = 0;
 
-#define CHECK(cond)                                                                                                                \
-	do                                                                                                                             \
-	{                                                                                                                              \
-		++g_total;                                                                                                                 \
-		if (!(cond))                                                                                                               \
-		{                                                                                                                          \
-			++g_failed;                                                                                                            \
-			printf("  FAIL(line %d): %s\n", __LINE__, #cond);                                                                       \
-		}                                                                                                                          \
+#define CHECK(cond)                                                                                                                        \
+	do                                                                                                                                     \
+	{                                                                                                                                      \
+		++g_total;                                                                                                                         \
+		if (!(cond))                                                                                                                       \
+		{                                                                                                                                  \
+			++g_failed;                                                                                                                    \
+			printf("  FAIL(line %d): %s\n", __LINE__, #cond);                                                                              \
+		}                                                                                                                                  \
 	} while (0)
 
 namespace

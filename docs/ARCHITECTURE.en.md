@@ -1,6 +1,6 @@
 # Architecture
 
-<!-- translated-from: docs/ARCHITECTURE.md sha256:ba0a3ca5198e -->
+<!-- translated-from: docs/ARCHITECTURE.md sha256:ee1ac5ec15ba -->
 
 **English** | [简体中文](ARCHITECTURE.md)
 
@@ -164,10 +164,11 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 python tools/validate_menu_json.py
 python scripts/repo_rules.py check --config repo-rules.json
+python scripts/format_source.py --check
 git -c core.whitespace=cr-at-eol diff --check
 ```
 
-CI runs the Release build, unit tests (ctest), and menu validation on push/PR; the hygiene workflow runs the repository rules checker separately and verifies that the vendored checker matches upstream RepoRules. Current CTest coverage includes the COM exception boundary, strict config parsing and cache invalidation, placeholders and path helpers (including long `%D` and trailing-backslash escaping), context building, registration config parsing, registry transaction rollback and idempotent cleanup against a disposable HKCU subtree, launch argument preservation and relative-path rejection, gate and executor chain semantics, the `JsonFilterGate` filter matrix, `QueryContextMenu` insertion, and `InvokeCommand` dispatch (Unicode/ANSI verbs and command offsets). Hand-written C/C++ follows `.clang-format`, `.editorconfig`, and `AGENTS.md`.
+CI runs the Release build, unit tests (ctest), and menu validation on push/PR; the hygiene workflow runs the repository rules checker separately, checks first-party C/C++ formatting with clang-format 20.1.8, and verifies that the vendored checker matches upstream RepoRules. Current CTest coverage includes the COM exception boundary, strict config parsing and cache invalidation, placeholders and path helpers (including long `%D` and trailing-backslash escaping), context building, registration config parsing, registry transaction rollback and idempotent cleanup against a disposable HKCU subtree, launch argument preservation and relative-path rejection, gate and executor chain semantics, the `JsonFilterGate` filter matrix, `QueryContextMenu` insertion, and `InvokeCommand` dispatch (Unicode/ANSI verbs and command offsets). Hand-written C/C++ follows `.clang-format`, `.editorconfig`, and `AGENTS.md`.
 
 ### Manual
 

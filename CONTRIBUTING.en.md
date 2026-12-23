@@ -22,6 +22,7 @@ Before pushing, run the repository rules:
 
 ```powershell
 python scripts/repo_rules.py check --config repo-rules.json
+python scripts/format_source.py --check
 ```
 
 Install the optional pre-commit hook:

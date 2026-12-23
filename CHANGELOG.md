@@ -44,6 +44,9 @@ number.
 - Added `tools/package_release.ps1` and `.github/workflows/release.yml`: pushing
   a `v*` tag builds x64/x86 Release, runs CTest, produces ZIPs with SHA256
   checksums and creates a GitHub Release; manual dispatch only packages.
+- Formatted all first-party C/C++ files with clang-format 20.1.8 and added
+  `scripts/format_source.py` (`--check`/`--fix`); hygiene CI and the pre-commit
+  hook now enforce `.clang-format`.
 
 ### Fixed
 

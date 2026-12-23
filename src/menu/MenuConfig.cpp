@@ -4,12 +4,11 @@
 #include "ShellLog.h"
 #include "common.h"
 
-#include <nlohmann/json.hpp>
-
-#include <cstdint>
 #include <climits>
+#include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <string>
 #include <vector>
@@ -88,9 +87,8 @@ namespace
 
 		ConfigFileStamp stamp;
 		stamp.exists = true;
-		stamp.lastWriteTime =
-			(static_cast<ULONGLONG>(data.ftLastWriteTime.dwHighDateTime) << 32)
-			| static_cast<ULONGLONG>(data.ftLastWriteTime.dwLowDateTime);
+		stamp.lastWriteTime = (static_cast<ULONGLONG>(data.ftLastWriteTime.dwHighDateTime) << 32)
+							  | static_cast<ULONGLONG>(data.ftLastWriteTime.dwLowDateTime);
 		stamp.fileSize = (static_cast<ULONGLONG>(data.nFileSizeHigh) << 32) | static_cast<ULONGLONG>(data.nFileSizeLow);
 		return stamp;
 	}
@@ -102,8 +100,7 @@ namespace
 			return std::wstring();
 		}
 
-		const int wideLength =
-			MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(), static_cast<int>(value.size()), nullptr, 0);
+		const int wideLength = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(), static_cast<int>(value.size()), nullptr, 0);
 		if (wideLength <= 0)
 		{
 			return std::wstring();

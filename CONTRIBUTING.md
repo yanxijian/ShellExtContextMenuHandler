@@ -22,6 +22,7 @@ python tools/validate_menu_json.py
 
 ```powershell
 python scripts/repo_rules.py check --config repo-rules.json
+python scripts/format_source.py --check
 ```
 
 可选安装 pre-commit hook：

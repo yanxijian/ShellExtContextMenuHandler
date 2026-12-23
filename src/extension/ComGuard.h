@@ -4,8 +4,7 @@
 // COM methods must never let a C++ exception cross the ABI boundary. Explorer
 // calls these methods without a C++ catch frame, so an escaping exception
 // terminates the host process.
-template <typename Callable>
-HRESULT GuardCom(const wchar_t* operation, Callable&& callable) noexcept
+template <typename Callable> HRESULT GuardCom(const wchar_t* operation, Callable&& callable) noexcept
 {
 	try
 	{

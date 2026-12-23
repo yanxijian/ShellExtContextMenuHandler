@@ -1,31 +1,33 @@
 ﻿// Verifies SVG/BMP icon loading, DPI scaling and cache copy ownership.
 // Compiles the REAL icon providers and their supporting sources.
-#include "../src/icons/IconProviderRegistry.cpp"
-#include "../src/icons/SvgIconProvider.cpp"
 #include "../src/icons/BitmapFileIconProvider.cpp"
 #include "../src/icons/DefaultResourceIconProvider.cpp"
 #include "../src/icons/IconBitmapUtils.cpp"
+#include "../src/icons/IconProviderRegistry.cpp"
+#include "../src/icons/SvgIconProvider.cpp"
+#include "../src/menu/PathHelpers.cpp"
 #include "../src/platform/DpiProvider.cpp"
 #include "../src/platform/OsVersion.cpp"
-#include "../src/menu/PathHelpers.cpp"
 
 #include <cstdio>
 #include <string>
 
-void ShellLog(PCWSTR, ...) {}
+void ShellLog(PCWSTR, ...)
+{
+}
 
 static int g_failed = 0;
 static int g_total = 0;
 
-#define CHECK(cond)                                                                                                                \
-	do                                                                                                                             \
-	{                                                                                                                              \
-		++g_total;                                                                                                                 \
-		if (!(cond))                                                                                                               \
-		{                                                                                                                          \
-			++g_failed;                                                                                                            \
-			printf("  FAIL(line %d): %s\n", __LINE__, #cond);                                                                       \
-		}                                                                                                                          \
+#define CHECK(cond)                                                                                                                        \
+	do                                                                                                                                     \
+	{                                                                                                                                      \
+		++g_total;                                                                                                                         \
+		if (!(cond))                                                                                                                       \
+		{                                                                                                                                  \
+			++g_failed;                                                                                                                    \
+			printf("  FAIL(line %d): %s\n", __LINE__, #cond);                                                                              \
+		}                                                                                                                                  \
 	} while (0)
 
 #ifndef SHELLEXT_TEST_ICON_DIR

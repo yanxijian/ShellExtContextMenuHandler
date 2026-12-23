@@ -5,9 +5,8 @@
 #include "IconProviderRegistry.h"
 
 #include <Shlwapi.h>
-#include <strsafe.h>
-
 #include <string>
+#include <strsafe.h>
 
 extern HINSTANCE g_hInst;
 extern long g_cDllRef;
@@ -100,7 +99,10 @@ IFACEMETHODIMP_(ULONG) FileContextMenuExt::Release()
 IFACEMETHODIMP FileContextMenuExt::Initialize(LPCITEMIDLIST pidlFolder, LPDATAOBJECT pDataObj, HKEY hKeyProgID)
 {
 	return GuardCom(L"Initialize",
-					[&]() { return m_menuProvider.Initialize(pidlFolder, pDataObj, hKeyProgID); });
+					[&]()
+					{
+						return m_menuProvider.Initialize(pidlFolder, pDataObj, hKeyProgID);
+					});
 }
 
 IFACEMETHODIMP FileContextMenuExt::QueryContextMenu(HMENU hMenu, UINT indexMenu, UINT idCmdFirst, UINT idCmdLast, UINT uFlags)
@@ -180,8 +182,7 @@ IFACEMETHODIMP FileContextMenuExt::InvokeCommand(LPCMINVOKECOMMANDINFO pici)
 							return E_INVALIDARG;
 						}
 
-						const bool isUnicode =
-							pici->cbSize >= sizeof(CMINVOKECOMMANDINFOEX) && (pici->fMask & CMIC_MASK_UNICODE) != 0;
+						const bool isUnicode = pici->cbSize >= sizeof(CMINVOKECOMMANDINFOEX) && (pici->fMask & CMIC_MASK_UNICODE) != 0;
 						const auto* piciEx = reinterpret_cast<const CMINVOKECOMMANDINFOEX*>(pici);
 
 						const InsertedMenuItem* item = nullptr;
@@ -246,8 +247,8 @@ IFACEMETHODIMP FileContextMenuExt::GetCommandString(UINT_PTR idCommand, UINT uFl
 
 						case GCS_VERBA:
 						{
-							const int written = WideCharToMultiByte(CP_ACP, 0, item->item.canonicalName.c_str(), -1, pszName, cchMax,
-																	nullptr, nullptr);
+							const int written =
+								WideCharToMultiByte(CP_ACP, 0, item->item.canonicalName.c_str(), -1, pszName, cchMax, nullptr, nullptr);
 							return written > 0 ? S_OK : HRESULT_FROM_WIN32(GetLastError());
 						}
 

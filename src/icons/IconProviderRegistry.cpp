@@ -31,9 +31,8 @@ namespace
 
 		IconFileStamp stamp;
 		stamp.exists = true;
-		stamp.lastWriteTime =
-			(static_cast<unsigned long long>(data.ftLastWriteTime.dwHighDateTime) << 32)
-			| static_cast<unsigned long long>(data.ftLastWriteTime.dwLowDateTime);
+		stamp.lastWriteTime = (static_cast<unsigned long long>(data.ftLastWriteTime.dwHighDateTime) << 32)
+							  | static_cast<unsigned long long>(data.ftLastWriteTime.dwLowDateTime);
 		stamp.fileSize = (static_cast<unsigned long long>(data.nFileSizeHigh) << 32) | static_cast<unsigned long long>(data.nFileSizeLow);
 		return stamp;
 	}

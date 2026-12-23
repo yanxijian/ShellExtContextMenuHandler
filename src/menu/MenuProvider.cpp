@@ -43,8 +43,7 @@ namespace
 		return ExecutorRegistry::Instance().GetExecutor(name) != nullptr;
 	}
 
-	template <typename Predicate>
-	bool ValidateChain(const std::wstring& kind, const std::vector<std::wstring>& names, Predicate&& exists)
+	template <typename Predicate> bool ValidateChain(const std::wstring& kind, const std::vector<std::wstring>& names, Predicate&& exists)
 	{
 		for (const auto& name : names)
 		{

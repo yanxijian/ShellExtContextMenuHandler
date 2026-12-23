@@ -171,10 +171,11 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 python tools/validate_menu_json.py
 python scripts/repo_rules.py check --config repo-rules.json
+python scripts/format_source.py --check
 git -c core.whitespace=cr-at-eol diff --check
 ```
 
-CI 在 push/PR 时执行 Release 构建、单元测试（ctest）和菜单配置校验；hygiene workflow 另外执行仓库规则检查，并对比上游 RepoRules 校验内置检查器副本是否最新。当前 CTest 覆盖：COM 异常边界、配置严格解析与缓存失效、占位符与路径辅助函数（含长路径 `%D` 和尾随反斜杠转义）、上下文构建、注册配置解析、注册事务回滚与幂等清理（使用一次性 HKCU 子树）、launch 参数保留与相对路径拒绝、Gate 与 Executor 链语义、`JsonFilterGate` 过滤矩阵、`QueryContextMenu` 插入行为和 `InvokeCommand` 分派（Unicode/ANSI 动词与命令偏移）。手写 C/C++ 还应遵守根目录 `.clang-format`、`.editorconfig` 及 `AGENTS.md` 中的规则。
+CI 在 push/PR 时执行 Release 构建、单元测试（ctest）和菜单配置校验；hygiene workflow 另外执行仓库规则检查、用 clang-format 20.1.8 检查手写 C/C++ 格式，并对比上游 RepoRules 校验内置检查器副本是否最新。当前 CTest 覆盖：COM 异常边界、配置严格解析与缓存失效、占位符与路径辅助函数（含长路径 `%D` 和尾随反斜杠转义）、上下文构建、注册配置解析、注册事务回滚与幂等清理（使用一次性 HKCU 子树）、launch 参数保留与相对路径拒绝、Gate 与 Executor 链语义、`JsonFilterGate` 过滤矩阵、`QueryContextMenu` 插入行为和 `InvokeCommand` 分派（Unicode/ANSI 动词与命令偏移）。手写 C/C++ 遵守根目录 `.clang-format`、`.editorconfig` 及 `AGENTS.md` 中的规则。
 
 ### 手动
 

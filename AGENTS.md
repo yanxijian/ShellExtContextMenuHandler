@@ -32,6 +32,7 @@ Run the repository rules before pushing:
 ```powershell
 python scripts/repo_rules.py check --config repo-rules.json
 python scripts/repo_rules.py fix --config repo-rules.json   # only when it reports BOM/EOL
+python scripts/format_source.py --check                     # C/C++ formatting (clang-format 20.1.8)
 ```
 
 Install the optional pre-commit hook once per clone:
@@ -48,11 +49,11 @@ Every hand-written `.h/.hpp/.c/.cc/.cpp` file is UTF-8 with BOM and CRLF.
 `src/resources/resource.h` is UTF-16LE and is excluded. Use
 `python scripts/repo_rules.py fix --config repo-rules.json` to repair BOM/line endings.
 
-### R2 - 140 columns, `.clang-format` is authoritative **[CI/review]**
+### R2 - 140 columns, `.clang-format` is authoritative **[CI]**
 
 `ColumnLimit: 140`, tabs for indentation, CRLF. The checker enforces the width
-limit; exact formatting of touched files follows the repository `.clang-format`.
-Do not reformat unrelated files.
+limit; CI also runs `python scripts/format_source.py --check` with clang-format
+20.1.8. Do not mix unrelated reformatting into a focused change.
 
 ### R3 - Windows libraries through CMake **[CI]**
 

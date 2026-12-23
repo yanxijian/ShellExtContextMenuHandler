@@ -7,20 +7,22 @@
 #include <filesystem>
 #include <string>
 
-void ShellLog(PCWSTR, ...) {}
+void ShellLog(PCWSTR, ...)
+{
+}
 
 static int g_failed = 0;
 static int g_total = 0;
 
-#define CHECK(cond)                                                                                                                \
-	do                                                                                                                             \
-	{                                                                                                                              \
-		++g_total;                                                                                                                 \
-		if (!(cond))                                                                                                               \
-		{                                                                                                                          \
-			++g_failed;                                                                                                            \
-			printf("  FAIL(line %d): %s\n", __LINE__, #cond);                                                                       \
-		}                                                                                                                          \
+#define CHECK(cond)                                                                                                                        \
+	do                                                                                                                                     \
+	{                                                                                                                                      \
+		++g_total;                                                                                                                         \
+		if (!(cond))                                                                                                                       \
+		{                                                                                                                                  \
+			++g_failed;                                                                                                                    \
+			printf("  FAIL(line %d): %s\n", __LINE__, #cond);                                                                              \
+		}                                                                                                                                  \
 	} while (0)
 
 static std::wstring WriteTempJson(const wchar_t* name, const char* json)
@@ -85,8 +87,7 @@ int main()
 	printf("== R5: missing file falls back to file target ==\n");
 	{
 		std::vector<ShellTargetType> registrations;
-		const auto status =
-			LoadShellRegistrationConfig(L"C:\\definitely\\missing\\registration.json", registrations);
+		const auto status = LoadShellRegistrationConfig(L"C:\\definitely\\missing\\registration.json", registrations);
 		CHECK(status == ShellRegistrationConfigStatus::Missing);
 		CHECK(registrations.size() == 1);
 		CHECK(registrations[0] == ShellTargetType::File);

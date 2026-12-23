@@ -6,7 +6,7 @@
 [![License: Ms-PL](https://img.shields.io/badge/License-Ms--PL-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](https://www.microsoft.com/windows)
 
-<!-- translated-from: README.md sha256:2b15a396fdba -->
+<!-- translated-from: README.md sha256:b2cc5c102888 -->
 
 Microsoft의 C++ 셸 확장 샘플을 출발점으로 한, 설정 가능한 Windows 탐색기 상황에 맞는 메뉴(컨텍스트 메뉴) 확장입니다. 메뉴 항목, Shell 등록 대상, 필터, 게이트, 실행기, 아이콘을 설정으로 바꾸고, 복잡한 동작은 C++에 둡니다.
 
@@ -99,12 +99,14 @@ DLL 출력 디렉터리에서 `register.bat`을 더블클릭합니다. 배치 �
 
 - C/C++는 UTF-8 BOM + CRLF, Markdown은 CRLF, CMake·스크립트·JSON·YAML은 LF(`.gitattributes` / `.editorconfig` 참조).
 - C/C++ 줄은 140열 이내. 헤더는 `#pragma once`로 시작. `#pragma comment(lib)` 금지 — Windows 라이브러리는 CMake로 연결한다.
+- C/C++ 파일은 `.clang-format`을 따르며, CI가 clang-format 20.1.8으로 `scripts/format_source.py --check`를 실행해 확인한다.
 - `CMakeLists.txt`, `src/resources/Version.rc`, `include/shell_ext/common.h`의 버전이 일치해야 한다. [CHANGELOG.md](CHANGELOG.md)에 `[Unreleased]` 절을 유지한다.
 - Markdown 상대 링크와 중국어/영어 문서 쌍이 해석되어야 한다.
 
 ```powershell
 python scripts/repo_rules.py check --config repo-rules.json   # 검사
 python scripts/repo_rules.py fix   --config repo-rules.json   # BOM/줄바꿈 복구
+python scripts/format_source.py --check                     # C/C++ 포맷 검사
 ```
 
 원하면 `git config core.hooksPath .githooks`로 pre-commit 훅을 넣을 수 있습니다. 규칙과 리뷰 우선순위는 [AGENTS.md](AGENTS.md), 진행 방식은 [CONTRIBUTING.en.md](CONTRIBUTING.en.md), 비공개 제보는 [SECURITY.en.md](SECURITY.en.md)를 보세요.
