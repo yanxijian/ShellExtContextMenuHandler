@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -20,6 +21,10 @@ public:
 private:
 	IconProviderRegistry() = default;
 
+	HBITMAP LoadMenuItemIconUncached(const std::wstring& iconSpec, UINT dpi, HINSTANCE module) const;
+
 	std::vector<std::wstring> m_chainOrder;
 	std::unordered_map<std::wstring, std::unique_ptr<IIconProvider>> m_providers;
+	mutable std::mutex m_cacheMutex;
+	mutable std::unordered_map<std::wstring, HBITMAP> m_iconCache;
 };

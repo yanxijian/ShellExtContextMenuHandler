@@ -22,7 +22,7 @@ Before using this project in an important project, commercial software, or produ
 - Validates the whole configuration strictly: wrong field types, unknown gates/executors, unknown `actionType`, and duplicate ids fall back to the built-in menu instead of silently widening filters.
 - Validates `registration.json` before touching the registry; an invalid file leaves an existing installation unchanged. Successful register/unregister calls notify the Shell.
 - Supports `messageBox` and `launch` actions plus custom executors.
-- Supports SVG/BMP icons; SVG files are loaded and rasterized by the existing NanoSVG provider with DPI scaling.
+- Supports SVG/BMP icons; SVG files are loaded and rasterized by the existing NanoSVG provider with DPI scaling, and loaded icons are cached per icon, DPI and file stamp.
 - Three gate stages: Extension, Item, and Presentation.
 - Built-in gates: `extensionPass`, `jsonFilter`, `presentationPass`, `demo:hideTemp`, `demo:readOnlyDisable`; built-in executors: `messageBox`, `launch`, `demo:actionLog`.
 - Build output includes double-clickable `register.bat` and `unregister.bat` scripts with UAC elevation; the scripts select `System32` or `SysWOW64` `regsvr32` to match the DLL bitness.

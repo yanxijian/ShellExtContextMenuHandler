@@ -122,7 +122,7 @@ Extension/Item 链按 AND 语义求值；Presentation 状态按 Hidden 优先于
 
 ## 并发与缓存
 
-`GateRegistry`、`ExecutorRegistry`、`IconProviderRegistry` 在首次使用时一次性构造，之后只读；使用 function-local static 保证初始化线程安全。`MenuConfig` 的进程级缓存由互斥量保护，缓存键包含文件路径、大小和修改时间，`menu.json` 变化后自动重新解析；`DpiProvider` 和 `OsVersion` 的缓存也使用线程安全的一次性初始化。Explorer 的多个 UI 线程不会同时写入 `std::map`/`std::wstring` 缓存。
+`GateRegistry`、`ExecutorRegistry`、`IconProviderRegistry` 在首次使用时一次性构造，之后只读；使用 function-local static 保证初始化线程安全。`MenuConfig` 的进程级缓存由互斥量保护，缓存键包含文件路径、大小和修改时间，`menu.json` 变化后自动重新解析；`IconProviderRegistry` 的图标缓存同样由互斥量保护并设有容量上限，缓存键包含图标 spec、DPI、模块和图标文件时间戳；`DpiProvider` 和 `OsVersion` 的缓存也使用线程安全的一次性初始化。Explorer 的多个 UI 线程不会同时写入 `std::map`/`std::wstring` 缓存。
 
 ## 图标加载
 
@@ -131,6 +131,8 @@ Extension/Item 链按 AND 语义求值；Presentation 状态按 Hidden 优先于
 1. SVG：`SvgIconProvider` 使用 NanoSVG 读取 DLL 目录相对路径并按 DPI 栅格化。
 2. BMP：`BitmapFileIconProvider` 加载位图文件。
 3. 空图标或失败回退：`DefaultResourceIconProvider` 使用资源位图。
+
+成功加载的图标按图标 spec、DPI、模块和源文件时间戳缓存，命中时返回位图副本；调用方可以安全释放自己持有的 `HBITMAP`。
 
 Demo 的 `file-F.svg`、`directory-D.svg`、`directoryBackground-DB.svg`、`drive-DR.svg`、`fileSystemObject-FS.svg` 都是独立 SVG，不应把它们硬编码进 C++。
 

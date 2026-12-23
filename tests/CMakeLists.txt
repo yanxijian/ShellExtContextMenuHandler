@@ -13,6 +13,7 @@ function(shellext_test_target target)
     target_include_directories(${target} PRIVATE
         ${SHELLEXT_SOURCE_DIR}/include/shell_ext
         ${SHELLEXT_SOURCE_DIR}/third_party
+        ${SHELLEXT_SOURCE_DIR}/third_party/nanosvg
         ${SHELLEXT_SOURCE_DIR}/src/actions
         ${SHELLEXT_SOURCE_DIR}/src/context
         ${SHELLEXT_SOURCE_DIR}/src/extension
@@ -20,9 +21,10 @@ function(shellext_test_target target)
         ${SHELLEXT_SOURCE_DIR}/src/icons
         ${SHELLEXT_SOURCE_DIR}/src/menu
         ${SHELLEXT_SOURCE_DIR}/src/platform
+        ${SHELLEXT_SOURCE_DIR}/src/resources
     )
     if(MSVC)
-        target_compile_options(${target} PRIVATE /utf-8 /W3)
+        target_compile_options(${target} PRIVATE /utf-8 /W3 /wd4244 /wd4267 /wd4996)
     endif()
     set_target_properties(${target} PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin/$<CONFIG>"
@@ -115,3 +117,13 @@ add_executable(shellext_test_executor_registry test_executor_registry.cpp)
 shellext_test_target(shellext_test_executor_registry)
 target_link_libraries(shellext_test_executor_registry PRIVATE Shlwapi)
 add_test(NAME executor_registry COMMAND shellext_test_executor_registry)
+
+# --- icon providers, DPI scaling and cache ownership -------------------------
+add_executable(shellext_test_icon_provider test_icon_provider.cpp)
+shellext_test_target(shellext_test_icon_provider)
+target_link_libraries(shellext_test_icon_provider PRIVATE Shlwapi)
+target_compile_definitions(shellext_test_icon_provider PRIVATE
+    "SHELLEXT_TEST_ICON_DIR=L\"${SHELLEXT_SOURCE_DIR}/config/icons\""
+    "SHELLEXT_TEST_BMP_PATH=L\"${SHELLEXT_SOURCE_DIR}/src/resources/OK.bmp\""
+)
+add_test(NAME icon_provider COMMAND shellext_test_icon_provider)

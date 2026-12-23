@@ -46,6 +46,10 @@ git config core.hooksPath .githooks
 3. 确认 CI、CTest、配置校验和仓库规则全部通过。
 4. 填写 PR 模板。
 
+## 发布
+
+推送 `v*` 标签会触发 `.github/workflows/release.yml`：构建 Release x64 与 x86、运行 CTest、用 `tools/package_release.ps1` 打包两个 ZIP、生成 SHA256 校验和，并用生成的说明创建 GitHub Release。发版由维护者主动推送标签发起；也可以手动触发 workflow 做只打包不发布的演练。
+
 ## 报告问题
 
 使用 Bug report issue 模板，附上 Windows 版本、DLL 位数、复现步骤、预期行为和实际行为。安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。

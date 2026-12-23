@@ -1,6 +1,6 @@
 # Architecture
 
-<!-- translated-from: docs/ARCHITECTURE.md sha256:b0f1f92356ed -->
+<!-- translated-from: docs/ARCHITECTURE.md sha256:ba0a3ca5198e -->
 
 **English** | [简体中文](ARCHITECTURE.md)
 
@@ -115,7 +115,7 @@ To add a gate, implement the appropriate interface under `src/gates/` and regist
 
 ## Concurrency and caches
 
-`GateRegistry`, `ExecutorRegistry`, and `IconProviderRegistry` are constructed once on first use and are read-only afterwards; function-local static initialization is thread-safe. The process-wide `MenuConfig` cache is mutex-protected and keyed by path, size and last-write time, so a changed `menu.json` is re-parsed automatically; the DPI/OS caches use the same one-time-initialization pattern. Multiple Explorer UI threads therefore cannot race on mutable `std::map`/`std::wstring` state.
+`GateRegistry`, `ExecutorRegistry`, and `IconProviderRegistry` are constructed once on first use and are read-only afterwards; function-local static initialization is thread-safe. The process-wide `MenuConfig` cache is mutex-protected and keyed by path, size and last-write time, so a changed `menu.json` is re-parsed automatically; the `IconProviderRegistry` icon cache is also mutex-protected and bounded, keyed by icon spec, DPI, module and source-file stamp; the DPI/OS caches use the same one-time-initialization pattern. Multiple Explorer UI threads therefore cannot race on mutable `std::map`/`std::wstring` state.
 
 ## Icon loading
 
@@ -124,6 +124,8 @@ To add a gate, implement the appropriate interface under `src/gates/` and regist
 1. SVG: `SvgIconProvider` loads a DLL-directory-relative SVG and rasterizes it with NanoSVG at the requested DPI.
 2. BMP: `BitmapFileIconProvider` loads a bitmap file.
 3. Empty or failed icon: `DefaultResourceIconProvider` supplies the resource fallback.
+
+Successfully loaded icons are cached by icon spec, DPI, module and source-file stamp; cache hits return a bitmap copy, so callers can safely delete their own `HBITMAP`.
 
 The five Demo icons are independent SVG files: `file-F.svg`, `directory-D.svg`, `directoryBackground-DB.svg`, `drive-DR.svg`, and `fileSystemObject-FS.svg`. Keep icon artwork outside C++ code.
 

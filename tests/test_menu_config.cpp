@@ -304,6 +304,17 @@ int main()
 		CHECK(LoadMenuConfigDocument(path, doc) && doc.items[0].label == L"second");
 	}
 
+	printf("== C21: invalid UTF-8 in config is rejected ==\n");
+	{
+		std::string json = R"({"menuItems":[{"id":"a","label":")";
+		json.push_back(static_cast<char>(0xFF));
+		json += R"(","verb":"va"}]})";
+		const std::wstring path = WriteTempJson(L"c21.json", json.c_str());
+		MenuConfigDocument doc;
+		CHECK(!LoadMenuConfigDocument(path, doc));
+		CHECK(doc.items.size() == 1 && doc.items[0].id == L"display-file-name");
+	}
+
 	printf("\n%d/%d checks passed\n", g_total - g_failed, g_total);
 	return g_failed == 0 ? 0 : 1;
 }

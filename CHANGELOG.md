@@ -39,6 +39,11 @@ number.
   administrator-only configuration directory trust boundary.
 - CI no longer rebuilds when only `scripts/**` changes, and Dependabot watches
   the pinned GitHub Actions.
+- Icon loading is cached by icon spec, DPI, module and source-file stamp; callers
+  receive owned bitmap copies and the cache is bounded and thread-safe.
+- Added `tools/package_release.ps1` and `.github/workflows/release.yml`: pushing
+  a `v*` tag builds x64/x86 Release, runs CTest, produces ZIPs with SHA256
+  checksums and creates a GitHub Release; manual dispatch only packages.
 
 ### Fixed
 
@@ -61,13 +66,16 @@ number.
   normalizes forward slashes in the path.
 - `RegisterInprocServer` removes a newly created partial CLSID key when a later
   value write fails, without deleting a pre-existing registration.
+- `MenuConfig` UTF-8 conversion now uses `MB_ERR_INVALID_CHARS`, matching the
+  registration config parser.
 
 ### Added
 
 - CTest coverage for gate chain semantics and `JsonFilterGate`, `InvokeCommand`
   and `QueryContextMenu` behavior, config cache invalidation, register
   transaction rollback and idempotent cleanup, executor chain ordering,
-  `demo:hideTemp`/`demo:readOnlyDisable`, and path helper edge cases.
+  `demo:hideTemp`/`demo:readOnlyDisable`, path helper edge cases and icon
+  provider cache ownership.
 
 ## [1.0.0] - 2026-10-18
 

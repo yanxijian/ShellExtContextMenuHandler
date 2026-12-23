@@ -6,7 +6,7 @@
 [![License: Ms-PL](https://img.shields.io/badge/License-Ms--PL-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](https://www.microsoft.com/windows)
 
-<!-- translated-from: README.md sha256:06cc5eb9ddfb -->
+<!-- translated-from: README.md sha256:2b15a396fdba -->
 
 Microsoft의 C++ 셸 확장 샘플을 출발점으로 한, 설정 가능한 Windows 탐색기 상황에 맞는 메뉴(컨텍스트 메뉴) 확장입니다. 메뉴 항목, Shell 등록 대상, 필터, 게이트, 실행기, 아이콘을 설정으로 바꾸고, 복잡한 동작은 C++에 둡니다.
 
@@ -24,7 +24,7 @@ Microsoft의 C++ 셸 확장 샘플을 출발점으로 한, 설정 가능한 Wind
 - 설정 전체를 엄격히 검증합니다. 필드 타입 오류, 알 수 없는 게이트/실행기, 알 수 없는 `actionType`, 중복 id는 필터를 조용히 넓히는 대신 내장 메뉴로 되돌립니다.
 - 레지스트리를 건드리기 전에 `registration.json`을 검증하고, 잘못된 파일이면 기존 설치를 바꾸지 않습니다. 등록/해제가 성공하면 Shell에 알립니다.
 - `messageBox`와 `launch` 동작에 더해 사용자 정의 실행기를 추가할 수 있습니다.
-- SVG/BMP 아이콘을 지원합니다. SVG는 기존 NanoSVG 프로바이더가 읽어 래스터화하며 DPI 배율을 따릅니다.
+- SVG/BMP 아이콘을 지원합니다. SVG는 기존 NanoSVG 프로바이더가 읽어 래스터화하며 DPI 배율을 따릅니다. 읽어 들인 아이콘은 아이콘, DPI, 파일 타임스탬프별로 캐시됩니다.
 - 게이트는 세 단계: Extension, Item, Presentation.
 - 내장 게이트: `extensionPass`, `jsonFilter`, `presentationPass`, `demo:hideTemp`, `demo:readOnlyDisable`. 내장 실행기: `messageBox`, `launch`, `demo:actionLog`.
 - 빌드 산출물에 더블클릭으로 쓸 수 있는 `register.bat`과 `unregister.bat`이 들어 있습니다(UAC 승격 포함). DLL 비트수에 맞춰 `System32` 또는 `SysWOW64`의 `regsvr32`를 고릅니다.

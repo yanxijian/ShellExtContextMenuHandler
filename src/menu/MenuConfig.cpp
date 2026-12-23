@@ -102,14 +102,15 @@ namespace
 			return std::wstring();
 		}
 
-		const int wideLength = MultiByteToWideChar(CP_UTF8, 0, value.data(), static_cast<int>(value.size()), nullptr, 0);
+		const int wideLength =
+			MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(), static_cast<int>(value.size()), nullptr, 0);
 		if (wideLength <= 0)
 		{
 			return std::wstring();
 		}
 
 		std::wstring wide(static_cast<size_t>(wideLength), L'\0');
-		MultiByteToWideChar(CP_UTF8, 0, value.data(), static_cast<int>(value.size()), &wide[0], wideLength);
+		MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(), static_cast<int>(value.size()), &wide[0], wideLength);
 		return wide;
 	}
 

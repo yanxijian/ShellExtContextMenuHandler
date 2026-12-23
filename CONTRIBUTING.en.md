@@ -46,6 +46,14 @@ git config core.hooksPath .githooks
 3. Ensure CI, CTest, config validation and repository rules are green.
 4. Fill out the pull request template.
 
+## Release
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`: it builds Release x64 and
+x86, runs CTest, packages both ZIPs with `tools/package_release.ps1`, writes
+SHA256 checksums and creates a GitHub Release with the generated notes. Publishing
+a release is initiated by a maintainer; the workflow is also available via manual
+dispatch for a packaging-only dry run.
+
 ## Reporting bugs
 
 Use the bug report issue template and include the Windows version, DLL bitness, reproduction steps, expected behavior and actual behavior. Report security issues privately as described in [SECURITY.md](SECURITY.md).

@@ -6,7 +6,7 @@
 [![License: Ms-PL](https://img.shields.io/badge/License-Ms--PL-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](https://www.microsoft.com/windows)
 
-<!-- translated-from: README.md sha256:06cc5eb9ddfb -->
+<!-- translated-from: README.md sha256:2b15a396fdba -->
 
 
 
@@ -26,7 +26,7 @@
 - 严格校验配置：字段类型错误、未知 Gate/Executor、未知 `actionType`、重复 `id` 等会让整份配置失效并回退内置菜单，不会静默放宽过滤条件。
 - 注册前先校验 `registration.json`；无效配置不会修改已有注册表。注册/卸载成功后会通知 Shell 刷新关联。
 - 支持 `messageBox` 和 `launch` 动作，以及自定义 Executor。
-- 支持 SVG/BMP 图标，SVG 由现有 NanoSVG 提供器加载并按 DPI 栅格化。
+- 支持 SVG/BMP 图标，SVG 由现有 NanoSVG 提供器加载并按 DPI 栅格化；加载结果按图标、DPI 和文件时间戳缓存。
 - 三层 Gate：Extension、Item、Presentation，可分别控制扩展参与、菜单候选和最终显示状态。
 - 内置 Gate：`extensionPass`、`jsonFilter`、`presentationPass`、`demo:hideTemp`、`demo:readOnlyDisable`；内置 Executor：`messageBox`、`launch`、`demo:actionLog`。
 - 构建输出包含可双击的 `register.bat` 和 `unregister.bat`，会请求管理员权限调用 `regsvr32`；脚本会根据 DLL 位数选择 `System32` 或 `SysWOW64`。

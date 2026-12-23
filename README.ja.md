@@ -6,7 +6,7 @@
 [![License: Ms-PL](https://img.shields.io/badge/License-Ms--PL-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](https://www.microsoft.com/windows)
 
-<!-- translated-from: README.md sha256:06cc5eb9ddfb -->
+<!-- translated-from: README.md sha256:2b15a396fdba -->
 
 Microsoft の C++ シェル拡張サンプルを出発点にした、設定可能な Windows エクスプローラーのコンテキストメニュー拡張です。メニュー項目、Shell の登録ターゲット、フィルタ、ゲート、実行器、アイコンを設定で変えられ、込み入った挙動は C++ 側に置きます。
 
@@ -24,7 +24,7 @@ Microsoft の C++ シェル拡張サンプルを出発点にした、設定可�
 - 設定全体を厳密に検証します。項目の型違い、未知のゲート／実行器、未知の `actionType`、重複した id は、フィルタを黙って広げるのではなく組み込みメニューへ戻します。
 - レジストリに触る前に `registration.json` を検証し、不正なら既存のインストールを変えません。登録／解除の成功時は Shell に通知します。
 - `messageBox` と `launch` の動作に加え、独自の実行器を追加できます。
-- SVG/BMP アイコンに対応。SVG は既存の NanoSVG プロバイダが読み込んでラスタライズし、DPI に追従します。
+- SVG/BMP アイコンに対応。SVG は既存の NanoSVG プロバイダが読み込んでラスタライズし、DPI に追従します。読み込み済みのアイコンはアイコン・DPI・ファイルのタイムスタンプごとにキャッシュされます。
 - ゲートは 3 段：Extension、Item、Presentation。
 - 組み込みゲート：`extensionPass`、`jsonFilter`、`presentationPass`、`demo:hideTemp`、`demo:readOnlyDisable`。組み込み実行器：`messageBox`、`launch`、`demo:actionLog`。
 - ビルド出力に、ダブルクリックで使える `register.bat` と `unregister.bat` を含みます（UAC 昇格付き）。DLL のビット数に合わせて `System32` か `SysWOW64` の `regsvr32` を選びます。
