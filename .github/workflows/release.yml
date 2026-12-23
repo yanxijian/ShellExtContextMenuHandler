@@ -19,7 +19,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup CMake
-        uses: lukka/get-cmake@a89e43e22a96abafcd7a62db652a65ecd33052c9
+        uses: lukka/get-cmake@bfa51c43844b33e09e8759b33b95d6b66f879944
         with:
           cmakeVersion: "4.3.2"
 
