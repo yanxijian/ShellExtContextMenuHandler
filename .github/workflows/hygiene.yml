@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Check repository rules
         run: python3 scripts/repo_rules.py check --config repo-rules.json
@@ -44,7 +44,7 @@ jobs:
           "$RUNNER_TEMP/format-venv/bin/python" scripts/format_source.py --check
 
       - name: Checkout RepoRules
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: yanxijian/RepoRules
           path: .repo-rules
